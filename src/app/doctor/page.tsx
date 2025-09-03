@@ -82,9 +82,6 @@ export default function DoctorPage() {
   const newCompletedCount = newAppointments.filter(p => p.status === 'COMPLETED').length;
   const reviewCompletedCount = reviewAppointments.filter(p => p.status === 'COMPLETED').length;
 
-  const newPendingCount = newAppointmentsCount - newCompletedCount;
-  const reviewPendingCount = reviewAppointmentsCount - reviewCompletedCount;
-
 
   return (
     <div className="space-y-6">
@@ -99,18 +96,22 @@ export default function DoctorPage() {
                     <CardDescription className="text-xs">{format(new Date(), 'MMMM dd, yyyy')}</CardDescription>
                 </div>
                  <div className="grid grid-cols-2 gap-3 text-center bg-secondary p-3 rounded-lg">
-                    <div className="flex items-center justify-center gap-2 border-r pr-2">
-                        <UserPlus className="w-5 h-5 text-accent" />
-                        <div>
-                             <p className="text-xs font-medium text-muted-foreground">New</p>
-                             <p className="text-sm font-bold"><span className="text-primary">{newCompletedCount}</span> / {newAppointmentsCount}</p>
+                    <div className="flex flex-col items-center justify-center gap-1 border-r pr-2">
+                        <div className="flex items-center gap-2">
+                           <UserPlus className="w-5 h-5 text-accent" />
+                           <p className="text-sm font-semibold text-muted-foreground">New</p>
+                        </div>
+                        <div className="text-xs">
+                           <span className="font-bold text-primary">Completed: {newCompletedCount}</span> / <span>Total: {newAppointmentsCount}</span>
                         </div>
                     </div>
-                    <div className="flex items-center justify-center gap-2">
-                        <UserCheck className="w-5 h-5 text-blue-600" />
-                         <div>
-                            <p className="text-xs font-medium text-muted-foreground">Review</p>
-                            <p className="text-sm font-bold"><span className="text-primary">{reviewCompletedCount}</span> / {reviewAppointmentsCount}</p>
+                    <div className="flex flex-col items-center justify-center gap-1">
+                        <div className="flex items-center gap-2">
+                            <UserCheck className="w-5 h-5 text-blue-600" />
+                            <p className="text-sm font-semibold text-muted-foreground">Review</p>
+                        </div>
+                         <div className="text-xs">
+                             <span className="font-bold text-primary">Completed: {reviewCompletedCount}</span> / <span>Total: {reviewAppointmentsCount}</span>
                         </div>
                     </div>
                  </div>
