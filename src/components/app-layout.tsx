@@ -35,7 +35,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (!isClient) {
     // Render only children on the server or during the initial client render
-    // to prevent hydration mismatch.
+    // to prevent hydration mismatch. The full layout will be rendered client-side.
     return <>{children}</>;
   }
 
