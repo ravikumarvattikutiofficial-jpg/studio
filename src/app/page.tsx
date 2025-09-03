@@ -61,7 +61,7 @@ export default function Home() {
 
   const addPatient = useCallback((patient: Patient) => {
     setPatients(prevPatients => {
-      const existingPatientIndex = prevPatients.findIndex(p => p.id === patient.id);
+      const existingPatientIndex = prevPatients.findIndex(p => p.umrno === patient.umrno);
       let newPatients;
 
       if (existingPatientIndex !== -1) {
