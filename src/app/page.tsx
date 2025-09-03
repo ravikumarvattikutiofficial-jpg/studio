@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { ClipboardPlus, List, Loader2, Search } from 'lucide-react';
+import { ClipboardPlus, List, Loader2, Search, XCircle } from 'lucide-react';
 import { PatientForm } from '@/components/patient-form';
 import { PatientList } from '@/components/patient-list';
 import type { Patient } from '@/lib/types';
@@ -9,8 +9,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DateRangePicker } from '@/components/date-range-picker';
 import type { DateRange } from 'react-day-picker';
+import { startOfDay, endOfDay } from 'date-fns';
 
 const PATIENTS_STORAGE_KEY = 'medi-register-patients';
+
+const getTodaysDateRange = (): DateRange => {
+    const todayStart = startOfDay(new Date());
+    const todayEnd = endOfDay(new Date());
+    return { from: todayStart, to: todayEnd };
+};
 
 export default function Home() {
   const [patients, setPatients] = useState<Patient[]>([]);
@@ -18,7 +25,7 @@ export default function Home() {
   const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
-  const [appliedDateRange, setAppliedDateRange] = useState<DateRange | undefined>();
+  const [appliedDateRange, setAppliedDateRange] = useState<DateRange | undefined>(getTodaysDateRange());
 
   useEffect(() => {
     try {
@@ -26,7 +33,6 @@ export default function Home() {
       if (storedPatients) {
         const parsedPatients = JSON.parse(storedPatients);
         setPatients(parsedPatients);
-        setFilteredPatients(parsedPatients);
       }
     } catch (error) {
       console.error("Failed to load patients from local storage:", error);
@@ -49,10 +55,11 @@ export default function Home() {
       );
     }
 
-    if (appliedDateRange?.from && appliedDateRange?.to) {
+    if (appliedDateRange?.from) {
         newFilteredPatients = newFilteredPatients.filter(p => {
             const patientDate = new Date(p.registeredAt);
-            return patientDate >= appliedDateRange.from! && patientDate <= appliedDateRange.to!;
+            const toDate = appliedDateRange.to ?? appliedDateRange.from;
+            return patientDate >= appliedDateRange.from! && patientDate <= toDate;
         });
     }
 
@@ -61,6 +68,13 @@ export default function Home() {
 
   const handleDateSearch = () => {
     setAppliedDateRange(dateRange);
+  };
+  
+  const handleClearFilters = () => {
+    setSearchTerm('');
+    const todaysRange = getTodaysDateRange();
+    setDateRange(todaysRange);
+    setAppliedDateRange(todaysRange);
   };
 
 
@@ -124,11 +138,15 @@ export default function Home() {
                             className="pl-10"
                         />
                     </div>
-                    <div className="grid grid-cols-[1fr_auto] gap-2">
+                    <div className="grid grid-cols-[1fr_auto_auto] gap-2">
                         <DateRangePicker date={dateRange} onDateChange={setDateRange} />
                          <Button onClick={handleDateSearch} disabled={!dateRange?.from || !dateRange?.to}>
                             <Search className="h-4 w-4 mr-2" />
                             Search
+                        </Button>
+                        <Button variant="outline" onClick={handleClearFilters}>
+                            <XCircle className="h-4 w-4 mr-2" />
+                            Clear
                         </Button>
                     </div>
                 </div>
