@@ -42,6 +42,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [umrSearch, setUmrSearch] = useState("");
+  const [isPatientSelected, setIsPatientSelected] = useState(false);
 
   const form = useForm<PatientFormData>({
     resolver: zodResolver(patientFormSchema),
@@ -70,6 +71,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     form.setValue('appointmentType', 'REVIEW');
     setOpen(false);
     setUmrSearch(patient.umrno.replace('UMR', ''));
+    setIsPatientSelected(true);
   };
 
   async function onSubmit(data: PatientFormData) {
@@ -111,6 +113,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
       }
       form.reset({umr_no: '', patientName: '', contactNumber: '', department: '', doctorName: '', appointmentType: 'NEW'});
       setUmrSearch("");
+      setIsPatientSelected(false);
 
     } catch (error) {
       console.error('Submission failed:', error);
@@ -127,7 +130,31 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   const handleClear = () => {
     form.reset({umr_no: '', patientName: '', contactNumber: '', department: '', doctorName: '', appointmentType: 'NEW'});
     setUmrSearch("");
+    setIsPatientSelected(false);
   }
+
+  const handleUmrChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setUmrSearch(value);
+    form.setValue('umr_no', value, { shouldValidate: true });
+    
+    if (isPatientSelected) {
+      // Clear other fields if user starts typing again after selecting a patient
+      form.setValue('patientName', '');
+      form.setValue('contactNumber', '');
+      form.setValue('department', '');
+      form.setValue('doctorName', '');
+      form.setValue('appointmentType', 'NEW');
+      setIsPatientSelected(false);
+    }
+
+    if (value) {
+      setOpen(true);
+    } else {
+      setOpen(false);
+    }
+  };
+
 
   return (
     <Card className="max-w-3xl mx-auto shadow-lg">
@@ -151,36 +178,18 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                             <PopoverTrigger asChild>
                                 <FormControl>
                                     <Input
-                                        {...field}
                                         placeholder="12345"
                                         className="rounded-l-none uppercase"
                                         value={umrSearch}
-                                        onChange={(e) => {
-                                            const value = e.target.value;
-                                            setUmrSearch(value);
-                                            field.onChange(value);
-                                            if (value) {
-                                                setOpen(true);
-                                            } else {
-                                                setOpen(false);
-                                            }
-                                        }}
-                                        onBlur={() => {
-                                           // Keep popover open for a bit to allow selection
-                                           setTimeout(() => {
-                                               const exactMatch = allPatients.find(p => p.umrno.replace('UMR','') === umrSearch);
-                                               if(!exactMatch) {
-                                                   form.setValue('umr_no', umrSearch);
-                                               }
-                                           }, 150);
-                                        }}
+                                        onChange={handleUmrChange}
+                                        autoComplete="off"
                                     />
                                 </FormControl>
                             </PopoverTrigger>
                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
                                 <Command>
                                     <CommandList>
-                                        {filteredPatients.length === 0 && umrSearch ? (
+                                        {!filteredPatients.length && umrSearch ? (
                                             <div className="p-4 text-sm">No patient found. Will register as new.</div>
                                         ) : (
                                         <CommandGroup>
