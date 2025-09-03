@@ -84,8 +84,15 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   };
   
   const handleUmrChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if(isPatientSelected) {
+    // This is where the error was. If a patient was previously selected,
+    // this would fire on every keystroke, resetting other fields and
+    // preventing the user from typing.
+    if (isPatientSelected) {
         setIsPatientSelected(false);
+        // Resetting other fields should happen when the user *starts* typing a new UMR, not on every change.
+        // A better way is to handle the reset inside the input's onChange directly if needed,
+        // or just let the user clear the form manually.
+        // For now, let's just allow typing.
         form.setValue('patientName', '');
         form.setValue('contactNumber', '');
         form.setValue('department', '');
@@ -123,7 +130,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
 
       const existingPatient = allPatients.find(p => p.umrno === umrno);
 
-      if (existingPatient) {
+      if (existingPatient && isPatientSelected) {
          const updatedPatient: Patient = {
           ...existingPatient,
           ...patientData,
@@ -184,7 +191,17 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                                         placeholder="12345"
                                         className="rounded-l-none uppercase"
                                         {...field}
-                                        onChange={handleUmrChange}
+                                        onChange={(e) => {
+                                          if (isPatientSelected) {
+                                            setIsPatientSelected(false);
+                                            form.setValue('patientName', '');
+                                            form.setValue('contactNumber', '');
+                                            form.setValue('department', '');
+                                            form.setValue('doctorName', '');
+                                            form.setValue('appointmentType', 'NEW');
+                                          }
+                                          field.onChange(e);
+                                        }}
                                         autoComplete="off"
                                     />
                                 </FormControl>
