@@ -16,7 +16,12 @@ const PATIENTS_STORAGE_KEY = 'medi-register-patients';
 export default function DoctorPage() {
   const [allPatients, setAllPatients] = useState<Patient[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [currentDate, setCurrentDate] = useState('');
   const { toast } = useToast();
+
+  useEffect(() => {
+    setCurrentDate(format(new Date(), 'MMMM dd, yyyy'));
+  }, []);
 
   const loadPatients = useCallback(() => {
     try {
@@ -93,7 +98,7 @@ export default function DoctorPage() {
                         <Stethoscope className="w-7 h-7 text-primary" />
                         Today's Rota
                     </CardTitle>
-                    <CardDescription className="text-xs">{format(new Date(), 'MMMM dd, yyyy')}</CardDescription>
+                    <CardDescription className="text-xs">{currentDate}</CardDescription>
                 </div>
                  <div className="grid grid-cols-2 gap-3 text-center bg-secondary p-3 rounded-lg">
                     <div className="flex flex-col items-center justify-center gap-1 border-r pr-2">
