@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { ClipboardPlus, LayoutDashboard, Lock, Stethoscope, User, Users } from 'lucide-react';
+import { ClipboardPlus, LayoutDashboard, Lock, Stethoscope } from 'lucide-react';
 import {
   SidebarProvider,
   Sidebar,
@@ -33,9 +33,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     setIsClient(true);
   }, []);
 
-
   if (!isClient) {
-    // Render a placeholder or just the children on the server to avoid hydration mismatch
     return <>{children}</>;
   }
 

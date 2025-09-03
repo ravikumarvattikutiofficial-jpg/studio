@@ -5,7 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { AppLayout } from '@/components/app-layout';
 
 export const metadata: Metadata = {
-  title: 'Renova',
+  title: 'Renova Century Pulse',
   description: 'Patient Appointment System for Renova Century Pulse',
 };
 
