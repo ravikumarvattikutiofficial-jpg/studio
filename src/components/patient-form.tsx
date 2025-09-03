@@ -32,6 +32,7 @@ import type { Patient } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from './ui/command';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
+import { cn } from '@/lib/utils';
 
 interface PatientFormProps {
   onRegisterSuccess: (patient: Patient) => void;
@@ -119,10 +120,13 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
 
       const existingPatient = allPatients.find(p => p.umrno === umrno);
       
-      if (existingPatient) {
+      if (existingPatient && data.appointmentType === 'REVIEW') {
          const updatedPatient: Patient = {
           ...existingPatient,
           ...patientData,
+          department: data.department.toUpperCase(),
+          doctorName: data.doctorName.toUpperCase(),
+          registeredAt: new Date().toISOString(),
         };
         onRegisterSuccess(updatedPatient);
         toast({
@@ -235,7 +239,9 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                         <Input 
                           placeholder="e.g., RAVI KUMAR" 
                           {...field} 
-                          className="pl-10 uppercase" 
+                          className={cn("pl-10 uppercase", {
+                            'font-bold text-black': appointmentType === 'REVIEW'
+                          })}
                           disabled={appointmentType === 'REVIEW'}
                         />
                       </FormControl>
@@ -256,7 +262,9 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                         <Input 
                           placeholder="e.g., 9876543210" 
                           {...field} 
-                          className="pl-10" 
+                          className={cn("pl-10", {
+                            'font-bold text-black': appointmentType === 'REVIEW'
+                          })}
                           disabled={appointmentType === 'REVIEW'}
                         />
                       </FormControl>
@@ -305,7 +313,12 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                         <FormLabel>Appointment Type</FormLabel>
                         <FormControl>
                             <RadioGroup
-                            onValueChange={field.onChange}
+                            onValueChange={(value) => {
+                                field.onChange(value);
+                                if (value === 'NEW') {
+                                    handleClear();
+                                }
+                            }}
                             value={field.value}
                             className="flex space-x-4"
                             >
