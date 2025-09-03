@@ -83,7 +83,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     
     if (value) {
       const results = allPatients.filter(p =>
-        p.umrno.toLowerCase().startsWith(value.toLowerCase())
+        p.umrno.toLowerCase().includes(value.toLowerCase())
       ).slice(0, 10);
       setFilteredPatients(results);
       setIsPopoverOpen(results.length > 0);
