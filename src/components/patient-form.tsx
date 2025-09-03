@@ -39,7 +39,7 @@ interface PatientFormProps {
   allPatients: Patient[];
 }
 
-const UMR_PREFIX = 'UMRB00';
+const UMR_PREFIX = 'UMR';
 
 export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
