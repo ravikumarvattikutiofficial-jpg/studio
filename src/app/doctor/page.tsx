@@ -73,10 +73,15 @@ export default function DoctorPage() {
     .filter(p => isToday(new Date(p.registeredAt)))
     .sort((a, b) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime());
 
-  const newAppointmentsCount = todaysPatients.filter(p => p.appointmentType === 'NEW').length;
-  const reviewAppointmentsCount = todaysPatients.filter(p => p.appointmentType === 'REVIEW').length;
-  const completedAppointmentsCount = todaysPatients.filter(p => p.status === 'COMPLETED').length;
-  const totalAppointments = todaysPatients.length;
+  const newAppointments = todaysPatients.filter(p => p.appointmentType === 'NEW');
+  const reviewAppointments = todaysPatients.filter(p => p.appointmentType === 'REVIEW');
+
+  const newAppointmentsCount = newAppointments.length;
+  const reviewAppointmentsCount = reviewAppointments.length;
+  
+  const newCompletedCount = newAppointments.filter(p => p.status === 'COMPLETED').length;
+  const reviewCompletedCount = reviewAppointments.filter(p => p.status === 'COMPLETED').length;
+
 
   return (
     <div className="space-y-8">
@@ -90,22 +95,22 @@ export default function DoctorPage() {
                     </CardTitle>
                     <CardDescription>A list of your patients scheduled for today, {format(new Date(), 'MMMM dd, yyyy')}.</CardDescription>
                 </div>
-                <div className="grid grid-cols-2 gap-4 text-center bg-secondary p-3 rounded-lg w-full sm:w-auto">
-                    <div>
-                        <p className="text-sm font-medium text-muted-foreground">Total</p>
-                        <p className="text-2xl font-bold">{totalAppointments}</p>
-                    </div>
-                     <div>
-                        <p className="text-sm font-medium text-muted-foreground">Completed</p>
-                        <p className="text-2xl font-bold text-primary">{completedAppointmentsCount}</p>
-                    </div>
-                     <div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-center bg-secondary p-3 rounded-lg w-full sm:w-auto">
+                    <div className="border-r pr-4">
                         <p className="text-sm font-medium text-muted-foreground">New</p>
                         <p className="text-2xl font-bold text-accent">{newAppointmentsCount}</p>
                     </div>
                      <div>
                         <p className="text-sm font-medium text-muted-foreground">Review</p>
                         <p className="text-2xl font-bold">{reviewAppointmentsCount}</p>
+                    </div>
+                     <div className="border-r pr-4">
+                        <p className="text-sm font-medium text-muted-foreground">New Done</p>
+                        <p className="text-lg font-bold text-primary">{newCompletedCount} / {newAppointmentsCount}</p>
+                    </div>
+                     <div>
+                        <p className="text-sm font-medium text-muted-foreground">Review Done</p>
+                        <p className="text-lg font-bold text-primary">{reviewCompletedCount} / {reviewAppointmentsCount}</p>
                     </div>
                 </div>
             </div>
