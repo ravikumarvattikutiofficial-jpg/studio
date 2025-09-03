@@ -129,6 +129,18 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     setSearchValue("");
   };
 
+  const handleUmrBlur = () => {
+    const umrno = searchValue.toUpperCase();
+    form.setValue('umr_no', umrno, { shouldValidate: true });
+
+    if (!umrno) return;
+
+    const patient = allPatients.find(p => p.umrno === umrno);
+    if (patient) {
+      handlePatientSelect(patient);
+    }
+  };
+
   async function onSubmit(data: PatientFormData) {
     setIsSubmitting(true);
     try {
@@ -215,10 +227,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                                   e.preventDefault();
                                 }
                               }}
-                              onBlur={() => {
-                                  // ensure form value is up to date on blur
-                                  form.setValue('umr_no', searchValue, { shouldValidate: true });
-                              }}
+                              onBlur={handleUmrBlur}
                             />
                           </FormControl>
                         </div>
