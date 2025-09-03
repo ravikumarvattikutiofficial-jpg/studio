@@ -29,7 +29,7 @@ import { patientFormSchema, type PatientFormData } from '@/lib/schemas';
 import { useToast } from '@/hooks/use-toast';
 import type { Patient } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from './ui/command';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 
 interface PatientFormProps {
@@ -74,11 +74,8 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   const handlePatientSelect = (patient: Patient) => {
     setIsPatientSelected(true);
     form.reset({
+      ...patient,
       umr_no: patient.umrno,
-      patientName: patient.patientName,
-      contactNumber: patient.contactNumber,
-      department: patient.department,
-      doctorName: patient.doctorName,
       appointmentType: 'REVIEW'
     });
     setIsPopoverOpen(false);
@@ -99,7 +96,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   async function onSubmit(data: PatientFormData) {
     setIsSubmitting(true);
     try {
-      const umrno = data.umr_no.startsWith('UMR') ? data.umr_no.toUpperCase() : `UMR${data.umr_no.toUpperCase()}`;
+      const umrno = data.umr_no.toUpperCase();
       
       const patientData = {
         patientName: data.patientName.toUpperCase(),

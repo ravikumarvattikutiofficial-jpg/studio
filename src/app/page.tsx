@@ -61,16 +61,15 @@ export default function Home() {
 
   const addPatient = useCallback((patient: Patient) => {
     setPatients(prevPatients => {
-      const existingPatientIndex = prevPatients.findIndex(p => p.umrno === patient.umrno);
-      let newPatients;
+      const newPatients = [...prevPatients];
+      const existingPatientIndex = newPatients.findIndex(p => p.id === patient.id);
 
       if (existingPatientIndex !== -1) {
         // Update existing patient for a new appointment
-        newPatients = [...prevPatients];
         newPatients[existingPatientIndex] = patient;
       } else {
         // Add new patient
-        newPatients = [patient, ...prevPatients];
+        newPatients.unshift(patient);
       }
       
       try {
