@@ -89,7 +89,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
         registeredAt: new Date().toISOString(),
       };
 
-      if (existingPatient) {
+      if (existingPatient && isPatientSelected) {
         const updatedPatient: Patient = {
           ...existingPatient,
           ...patientData,
