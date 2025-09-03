@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { v4 as uuidv4 } from 'uuid';
@@ -29,7 +29,7 @@ import { patientFormSchema, type PatientFormData } from '@/lib/schemas';
 import { useToast } from '@/hooks/use-toast';
 import type { Patient } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command';
+import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from './ui/command';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 
 interface PatientFormProps {
@@ -131,21 +131,22 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     setIsPatientSelected(false);
   }
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (watchUmrNo) {
-      if (isPatientSelected && !filteredPatients.some(p => p.umrno.replace('UMR', '') === watchUmrNo)) {
-          setIsPatientSelected(false);
-          form.setValue('patientName', '');
-          form.setValue('contactNumber', '');
-          form.setValue('department', '');
-          form.setValue('doctorName', '');
-          form.setValue('appointmentType', 'NEW');
-      }
-      setOpen(true);
+        setOpen(true);
+        // If user continues typing after selecting a patient, it means they want to search for a new one
+        if (isPatientSelected && !filteredPatients.some(p => p.umrno.replace('UMR', '') === watchUmrNo)) {
+            setIsPatientSelected(false);
+            form.setValue('patientName', '');
+            form.setValue('contactNumber', '');
+            form.setValue('department', '');
+            form.setValue('doctorName', '');
+            form.setValue('appointmentType', 'NEW');
+        }
     } else {
-      setOpen(false);
+        setOpen(false);
     }
-  }, [watchUmrNo, isPatientSelected, form, filteredPatients]);
+  }, [watchUmrNo, form, isPatientSelected, filteredPatients]);
 
 
   return (
@@ -213,7 +214,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                      <div className="relative">
                        <User className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                        <FormControl>
-                        <Input placeholder="e.g., RAVI KUMAR" {...field} className="pl-10 uppercase" />
+                        <Input placeholder="e.g., RAVI KUMAR" {...field} className="pl-10 uppercase" disabled={isPatientSelected} />
                       </FormControl>
                     </div>
                     <FormMessage />
@@ -229,7 +230,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                     <div className="relative">
                       <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                       <FormControl>
-                        <Input placeholder="e.g., 9876543210" {...field} className="pl-10" />
+                        <Input placeholder="e.g., 9876543210" {...field} className="pl-10" disabled={isPatientSelected} />
                       </FormControl>
                     </div>
                     <FormMessage />
