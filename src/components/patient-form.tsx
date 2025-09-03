@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { v4 as uuidv4 } from 'uuid';
@@ -60,6 +60,21 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     },
   });
 
+  const appointmentType = form.watch('appointmentType');
+  const umrValue = form.watch('umr_no');
+  
+  useEffect(() => {
+    if (appointmentType === 'REVIEW') {
+      const selectedPatient = allPatients.find(p => p.umrno === umrValue);
+      if (!selectedPatient || (selectedPatient.patientName !== form.getValues('patientName'))) {
+         // UMR has changed, or doesn't match a patient anymore
+         form.setValue('patientName', '');
+         form.setValue('contactNumber', '');
+         form.setValue('appointmentType', 'NEW');
+      }
+    }
+  }, [umrValue, appointmentType, allPatients, form]);
+
   const handleUmrChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value.toUpperCase();
     form.setValue('umr_no', value, { shouldValidate: true });
@@ -74,6 +89,9 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     } else {
       setFilteredPatients([]);
       setIsPopoverOpen(false);
+      form.setValue('patientName', '');
+      form.setValue('contactNumber', '');
+      form.setValue('appointmentType', 'NEW');
     }
   };
 
@@ -158,8 +176,6 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
       setIsSubmitting(false);
     }
   }
-
-  const appointmentType = form.watch('appointmentType');
 
   return (
     <Card className="max-w-3xl mx-auto shadow-lg">
@@ -330,7 +346,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                             </FormItem>
                             <FormItem className="flex items-center space-x-2 space-y-0">
                                 <FormControl>
-                                <RadioGroupItem value="REVIEW" />
+                                <RadioGroupItem value="REVIEW" disabled/>
                                 </FormControl>
                                 <FormLabel className="font-normal">Review</FormLabel>
                             </FormItem>
