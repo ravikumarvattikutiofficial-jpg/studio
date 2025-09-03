@@ -24,7 +24,7 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(true);
   const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [dateRange, setDateRange] = useState<DateRange | undefined>();
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(getTodaysDateRange());
   const [appliedDateRange, setAppliedDateRange] = useState<DateRange | undefined>(getTodaysDateRange());
 
   useEffect(() => {
@@ -102,15 +102,15 @@ export default function Home() {
 
   return (
     <div className="flex flex-col min-h-screen bg-background font-body">
-      <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      <header className="sticky top-0 z-40 w-full border-b bg-primary text-primary-foreground">
         <div className="container flex items-center justify-between h-16">
           <div className="flex items-center">
-            <ClipboardPlus className="w-6 h-6 mr-2 text-primary" />
-            <h1 className="text-2xl font-bold tracking-tight font-headline text-foreground">
+            <ClipboardPlus className="w-6 h-6 mr-2" />
+            <h1 className="text-2xl font-bold tracking-tight font-headline">
               Renova Century Pulse
             </h1>
           </div>
-          <Button variant="ghost" size="icon" asChild>
+          <Button variant="ghost" size="icon" asChild className="hover:bg-primary/90">
             <a href="#patient-list">
               <List className="w-5 h-5" />
               <span className="sr-only">Go to patient list</span>
@@ -140,7 +140,7 @@ export default function Home() {
                     </div>
                     <div className="grid grid-cols-[1fr_auto_auto] gap-2">
                         <DateRangePicker date={dateRange} onDateChange={setDateRange} />
-                         <Button onClick={handleDateSearch} disabled={!dateRange?.from || !dateRange?.to}>
+                         <Button onClick={handleDateSearch} disabled={!dateRange?.from}>
                             <Search className="h-4 w-4 mr-2" />
                             Search
                         </Button>
