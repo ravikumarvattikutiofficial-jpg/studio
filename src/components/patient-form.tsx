@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { v4 as uuidv4 } from 'uuid';
@@ -44,7 +44,6 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   const [searchTerm, setSearchTerm] = useState('');
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
-  const [isPatientSelected, setIsPatientSelected] = useState(false);
   const umrInputContainerRef = useRef<HTMLDivElement>(null);
 
 
@@ -64,8 +63,6 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     const value = e.target.value.toUpperCase();
     form.setValue('umr_no', value, { shouldValidate: true });
     setSearchTerm(value);
-    setIsPatientSelected(false);
-    form.setValue('appointmentType', 'NEW');
     
     if (value) {
       const results = allPatients.filter(p =>
@@ -80,7 +77,6 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   };
 
   const handlePatientSelect = (patient: Patient) => {
-    setIsPatientSelected(true);
     form.reset({
       umr_no: patient.umrno,
       patientName: patient.patientName,
@@ -102,7 +98,6 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
         doctorName: '', 
         appointmentType: 'NEW'
     });
-    setIsPatientSelected(false);
     setFilteredPatients([]);
     setIsPopoverOpen(false);
     setSearchTerm('');
@@ -122,7 +117,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
         registeredAt: new Date().toISOString(),
       };
 
-      const existingPatient = allPatients.find(p => p.umrno === umrno && p.patientName.toUpperCase() === data.patientName.toUpperCase());
+      const existingPatient = allPatients.find(p => p.umrno === umrno);
       
       if (existingPatient) {
          const updatedPatient: Patient = {
@@ -176,51 +171,52 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>UMR Number</FormLabel>
-                    <div ref={umrInputContainerRef}>
-                      <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                        <PopoverTrigger asChild>
-                            <div className="relative">
-                                <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                                <FormControl>
-                                    <Input
-                                        placeholder="Enter UMR Number to search or register"
-                                        className="pl-10 uppercase"
-                                        {...field}
-                                        value={searchTerm}
-                                        onChange={handleUmrChange}
-                                        autoComplete="off"
-                                    />
-                                </FormControl>
-                            </div>
-                        </PopoverTrigger>
-                        <PopoverContent
-                          className="p-0"
-                          style={{
-                              width: umrInputContainerRef.current
-                              ? `${umrInputContainerRef.current.offsetWidth}px`
-                              : 'auto',
-                          }}
-                          onOpenAutoFocus={(e) => e.preventDefault()}
-                          align="start"
-                        >
-                          <Command>
-                            <CommandList>
-                              <CommandEmpty>No patient found. Will register as new.</CommandEmpty>
-                              <CommandGroup>
-                                {filteredPatients.map((patient) => (
-                                  <CommandItem
-                                    key={patient.id}
-                                    value={patient.umrno}
-                                    onSelect={() => handlePatientSelect(patient)}
-                                  >
-                                    {patient.umrno} - {patient.patientName}
-                                  </CommandItem>
-                                ))}
-                              </CommandGroup>
-                            </CommandList>
-                          </Command>
-                        </PopoverContent>
-                      </Popover>
+                    <div ref={umrInputContainerRef} className="relative">
+                      <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                      <FormControl>
+                          <Input
+                              placeholder="Enter UMR Number to search or register"
+                              className="pl-10 uppercase"
+                              {...field}
+                              value={searchTerm}
+                              onChange={handleUmrChange}
+                              autoComplete="off"
+                          />
+                      </FormControl>
+                       {isPopoverOpen && (
+                          <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
+                              <PopoverTrigger asChild>
+                                  <div className="absolute w-full"></div>
+                              </PopoverTrigger>
+                              <PopoverContent
+                                className="p-0"
+                                style={{
+                                    width: umrInputContainerRef.current
+                                    ? `${umrInputContainerRef.current.offsetWidth}px`
+                                    : 'auto',
+                                }}
+                                onOpenAutoFocus={(e) => e.preventDefault()}
+                                align="start"
+                              >
+                                <Command>
+                                  <CommandList>
+                                    <CommandEmpty>No patient found. Will register as new.</CommandEmpty>
+                                    <CommandGroup>
+                                      {filteredPatients.map((patient) => (
+                                        <CommandItem
+                                          key={patient.id}
+                                          value={patient.umrno}
+                                          onSelect={() => handlePatientSelect(patient)}
+                                        >
+                                          {patient.umrno} - {patient.patientName}
+                                        </CommandItem>
+                                      ))}
+                                    </CommandGroup>
+                                  </CommandList>
+                                </Command>
+                              </PopoverContent>
+                          </Popover>
+                        )}
                     </div>
                     <FormMessage />
                   </FormItem>
@@ -235,7 +231,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                      <div className="relative">
                        <User className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                        <FormControl>
-                        <Input placeholder="e.g., RAVI KUMAR" {...field} className="pl-10 uppercase" disabled={isPatientSelected} />
+                        <Input placeholder="e.g., RAVI KUMAR" {...field} className="pl-10 uppercase" />
                       </FormControl>
                     </div>
                     <FormMessage />
@@ -251,7 +247,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                     <div className="relative">
                       <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                       <FormControl>
-                        <Input placeholder="e.g., 9876543210" {...field} className="pl-10" disabled={isPatientSelected} />
+                        <Input placeholder="e.g., 9876543210" {...field} className="pl-10" />
                       </FormControl>
                     </div>
                     <FormMessage />
@@ -304,13 +300,13 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                             >
                             <FormItem className="flex items-center space-x-2 space-y-0">
                                 <FormControl>
-                                <RadioGroupItem value="NEW" disabled={isPatientSelected} />
+                                <RadioGroupItem value="NEW" />
                                 </FormControl>
                                 <FormLabel className="font-normal">New</FormLabel>
                             </FormItem>
                             <FormItem className="flex items-center space-x-2 space-y-0">
                                 <FormControl>
-                                <RadioGroupItem value="REVIEW" disabled={!isPatientSelected && form.getValues('appointmentType') !== 'REVIEW'} />
+                                <RadioGroupItem value="REVIEW" />
                                 </FormControl>
                                 <FormLabel className="font-normal">Review</FormLabel>
                             </FormItem>
