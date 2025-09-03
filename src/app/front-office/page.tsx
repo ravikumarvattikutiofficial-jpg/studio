@@ -3,6 +3,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Loader2, Search, XCircle } from 'lucide-react';
+import { collection, getDocs, query, where, Timestamp, orderBy, onSnapshot } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { PatientForm } from '@/components/patient-form';
 import { PatientList } from '@/components/patient-list';
 import type { Patient } from '@/lib/types';
@@ -11,8 +13,6 @@ import { Input } from '@/components/ui/input';
 import { DateRangePicker } from '@/components/date-range-picker';
 import type { DateRange } from 'react-day-picker';
 import { startOfDay, endOfDay } from 'date-fns';
-
-const PATIENTS_STORAGE_KEY = 'medi-register-patients';
 
 const getTodaysDateRange = (): DateRange => {
     const todayStart = startOfDay(new Date());
@@ -29,23 +29,48 @@ export default function FrontOfficePage() {
   const [appliedDateRange, setAppliedDateRange] = useState<DateRange | undefined>(undefined);
 
   useEffect(() => {
-    // Set initial date range on client-side to avoid hydration errors
     const todaysRange = getTodaysDateRange();
     setDateRange(todaysRange);
     setAppliedDateRange(todaysRange);
-    
-    try {
-      const storedPatients = localStorage.getItem(PATIENTS_STORAGE_KEY);
-      if (storedPatients) {
-        const parsedPatients = JSON.parse(storedPatients);
-        setPatients(parsedPatients);
-      }
-    } catch (error) {
-      console.error("Failed to load patients from local storage:", error);
-    } finally {
-      setIsLoading(false);
-    }
   }, []);
+
+  useEffect(() => {
+    if (!appliedDateRange?.from) {
+      setIsLoading(false);
+      return;
+    }
+    
+    setIsLoading(true);
+    
+    const startDate = Timestamp.fromDate(startOfDay(appliedDateRange.from));
+    const endDate = Timestamp.fromDate(endOfDay(appliedDateRange.to ?? appliedDateRange.from));
+
+    const q = query(
+      collection(db, "patients"),
+      where("registeredAt", ">=", startDate),
+      where("registeredAt", "<=", endDate),
+      orderBy("registeredAt", "desc")
+    );
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const patientsData = querySnapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          ...data,
+          registeredAt: (data.registeredAt as Timestamp).toDate().toISOString(),
+        } as Patient;
+      });
+      setPatients(patientsData);
+      setIsLoading(false);
+    }, (error) => {
+      console.error("Error fetching patients:", error);
+      setIsLoading(false);
+    });
+
+    return () => unsubscribe();
+
+  }, [appliedDateRange]);
 
   useEffect(() => {
     let newFilteredPatients = patients;
@@ -60,17 +85,11 @@ export default function FrontOfficePage() {
         p.doctorName.toLowerCase().includes(lowercasedFilter)
       );
     }
-
-    if (appliedDateRange?.from) {
-        newFilteredPatients = newFilteredPatients.filter(p => {
-            const patientDate = new Date(p.registeredAt);
-            const toDate = appliedDateRange.to ?? appliedDateRange.from;
-            return patientDate >= appliedDateRange.from! && patientDate <= toDate;
-        });
-    }
-
+    
+    // Date filtering is now done by the Firestore query, so no need to filter here again.
     setFilteredPatients(newFilteredPatients);
-  }, [searchTerm, appliedDateRange, patients]);
+  }, [searchTerm, patients]);
+
 
   const handleDateSearch = () => {
     setAppliedDateRange(dateRange);
@@ -83,32 +102,16 @@ export default function FrontOfficePage() {
     setAppliedDateRange(todaysRange);
   };
 
-
-  const addPatient = useCallback((patient: Patient) => {
-    setPatients(prevPatients => {
-      const newPatients = [...prevPatients];
-      const existingPatientIndex = newPatients.findIndex(p => p.id === patient.id);
-
-      if (existingPatientIndex !== -1) {
-        // Update existing patient for a new appointment
-        newPatients[existingPatientIndex] = patient;
-      } else {
-        // Add new patient
-        newPatients.unshift(patient);
-      }
-      
-      try {
-        localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(newPatients));
-      } catch (error) {
-        console.error("Failed to save patients to local storage:", error);
-      }
-      return newPatients;
-    });
+  const fetchAllPatientsForSearch = useCallback(async () => {
+    const q = query(collection(db, "patients"), orderBy("patientName"));
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
   }, []);
+
 
   return (
     <div className="flex flex-col space-y-8">
-      <PatientForm onRegisterSuccess={addPatient} allPatients={patients} />
+      <PatientForm onRegisterSuccess={() => {}} allPatientsFetcher={fetchAllPatientsForSearch} />
       <div id="patient-list">
         <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-center font-headline text-foreground mb-4 sm:mb-6">
           Registered Patients / Appointments

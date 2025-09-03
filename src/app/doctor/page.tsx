@@ -7,14 +7,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Stethoscope, Clock, Loader2, CalendarOff, CheckCircle2, UserPlus, UserCheck } from "lucide-react";
 import type { Patient } from '@/lib/types';
-import { format, isToday } from 'date-fns';
+import { format, startOfDay, endOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { db } from '@/lib/firebase';
+import { collection, query, where, onSnapshot, doc, updateDoc, Timestamp, orderBy } from 'firebase/firestore';
 
-const PATIENTS_STORAGE_KEY = 'medi-register-patients';
 
 export default function DoctorPage() {
-  const [allPatients, setAllPatients] = useState<Patient[]>([]);
+  const [todaysPatients, setTodaysPatients] = useState<Patient[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [currentDate, setCurrentDate] = useState('');
   const { toast } = useToast();
@@ -23,61 +24,63 @@ export default function DoctorPage() {
     setCurrentDate(format(new Date(), 'MMMM dd, yyyy'));
   }, []);
 
-  const loadPatients = useCallback(() => {
-    try {
-      const storedPatients = localStorage.getItem(PATIENTS_STORAGE_KEY);
-      if (storedPatients) {
-        const parsedPatients: Patient[] = JSON.parse(storedPatients);
-        setAllPatients(parsedPatients);
-      }
-    } catch (error) {
-      console.error("Failed to load patient data:", error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Failed to load patient data from local storage.',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [toast]);
-  
   useEffect(() => {
-    loadPatients();
-  }, [loadPatients]);
+    setIsLoading(true);
+    const todayStart = Timestamp.fromDate(startOfDay(new Date()));
+    const todayEnd = Timestamp.fromDate(endOfDay(new Date()));
 
-  const savePatients = useCallback((updatedPatients: Patient[]) => {
-    try {
-      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients));
-      setAllPatients(updatedPatients);
-    } catch (error) {
-      console.error("Failed to save patient data:", error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Failed to save updated patient data.',
-      });
-    }
+    const q = query(
+        collection(db, "patients"), 
+        where("registeredAt", ">=", todayStart),
+        where("registeredAt", "<=", todayEnd),
+        orderBy("registeredAt", "asc")
+    );
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const patientsData = querySnapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                ...data,
+                registeredAt: (data.registeredAt as Timestamp).toDate().toISOString(),
+            } as Patient;
+        });
+        setTodaysPatients(patientsData);
+        setIsLoading(false);
+    }, (error) => {
+        console.error("Failed to load patient data:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to load patient data from the server.',
+        });
+        setIsLoading(false);
+    });
+
+    return () => unsubscribe();
   }, [toast]);
 
-  const handleMarkAsCompleted = (patientId: string) => {
-    const updatedPatients = allPatients.map(p => {
-        if (p.id === patientId) {
-            return { ...p, status: 'COMPLETED' as const };
-        }
-        return p;
-    });
-    savePatients(updatedPatients);
-    toast({
-        title: 'Success',
-        description: 'Appointment marked as completed.',
-    });
+
+  const handleMarkAsCompleted = async (patientId: string) => {
+    const patientRef = doc(db, "patients", patientId);
+    try {
+        await updateDoc(patientRef, {
+            status: 'COMPLETED'
+        });
+        toast({
+            title: 'Success',
+            description: 'Appointment marked as completed.',
+        });
+    } catch (error) {
+        console.error("Failed to update patient status:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Failed to update appointment status.',
+        });
+    }
   };
-
-  const todaysPatients = allPatients
-    .filter(p => isToday(new Date(p.registeredAt)))
-    .sort((a, b) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime());
-
+  
   const newAppointments = todaysPatients.filter(p => p.appointmentType === 'NEW');
   const reviewAppointments = todaysPatients.filter(p => p.appointmentType === 'REVIEW');
 
@@ -144,7 +147,7 @@ export default function DoctorPage() {
                             <TableRow key={patient.id} className={patient.status === 'COMPLETED' ? 'bg-secondary/50' : ''}>
                                 <TableCell className="text-xs font-medium flex items-center gap-1 py-3 px-2">
                                     <Clock className="w-3 h-3 text-muted-foreground" />
-                                    {format(new Date(patient.registeredAt), 'p')}
+                                    {format(new Date(patient.registeredAt as string), 'p')}
                                 </TableCell>
                                 <TableCell className="text-xs py-3 px-2">
                                     <p className="font-semibold">{patient.patientName}</p>

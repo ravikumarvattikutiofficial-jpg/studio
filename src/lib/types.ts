@@ -1,3 +1,5 @@
+import { Timestamp } from 'firebase/firestore';
+
 export type Patient = {
   id: string;
   umrno: string;
@@ -5,7 +7,7 @@ export type Patient = {
   contactNumber: string;
   department: string;
   doctorName: string;
-  registeredAt: string;
+  registeredAt: Timestamp | string; // Firestore uses Timestamp, but we might handle strings for form submission
   appointmentType: 'NEW' | 'REVIEW';
   status: 'PENDING' | 'COMPLETED';
 };

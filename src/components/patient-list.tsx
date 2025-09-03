@@ -1,3 +1,4 @@
+
 "use client";
 
 import type { Patient } from '@/lib/types';
@@ -13,6 +14,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { format } from 'date-fns';
 import { Badge } from './ui/badge';
 import { ScrollArea, ScrollBar } from './ui/scroll-area';
+import { Timestamp } from 'firebase/firestore';
 
 interface PatientListProps {
   patients: Patient[];
@@ -28,6 +30,13 @@ export function PatientList({ patients }: PatientListProps) {
         </CardContent>
       </Card>
     );
+  }
+
+  const formatDate = (dateValue: string | Timestamp) => {
+    if (typeof dateValue === 'string') {
+        return format(new Date(dateValue), 'dd/MM/yy p');
+    }
+    return format(dateValue.toDate(), 'dd/MM/yy p');
   }
 
   return (
@@ -57,7 +66,7 @@ export function PatientList({ patients }: PatientListProps) {
                             </TableCell>
                             <TableCell>{patient.doctorName}</TableCell>
                             <TableCell>{patient.department}</TableCell>
-                            <TableCell className="text-right">{format(new Date(patient.registeredAt), 'dd/MM/yy p')}</TableCell>
+                            <TableCell className="text-right">{formatDate(patient.registeredAt)}</TableCell>
                         </TableRow>
                         ))}
                     </TableBody>

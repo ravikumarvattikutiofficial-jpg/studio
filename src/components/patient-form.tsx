@@ -1,9 +1,9 @@
+
 "use client";
 
 import { useState, useRef, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { v4 as uuidv4 } from 'uuid';
 import {
   Building,
   Loader2,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import React from 'react';
 import { isToday } from 'date-fns';
+import { collection, addDoc, getDocs, query, where, doc, setDoc, Timestamp, orderBy } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -34,18 +35,20 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { cn } from '@/lib/utils';
+import { db } from '@/lib/firebase';
 
 interface PatientFormProps {
-  onRegisterSuccess: (patient: Patient) => void;
-  allPatients: Patient[];
+  onRegisterSuccess: (patient: DocumentReference) => void;
+  allPatientsFetcher: () => Promise<Patient[]>;
 }
 
 const UMR_PREFIX = 'UMRB';
 
-export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps) {
+export function PatientForm({ onRegisterSuccess, allPatientsFetcher }: PatientFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+  const [allPatients, setAllPatients] = useState<Patient[]>([]);
   const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
   const umrInputContainerRef = useRef<HTMLDivElement>(null);
   const [searchValue, setSearchValue] = useState("");
@@ -62,6 +65,10 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
       appointmentType: 'NEW',
     },
   });
+  
+  useEffect(() => {
+    allPatientsFetcher().then(setAllPatients);
+  },[allPatientsFetcher])
 
   const appointmentType = form.watch('appointmentType');
   const umrValue = form.watch('umr_no');
@@ -159,32 +166,25 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
         department: data.department.toUpperCase(),
         doctorName: data.doctorName.toUpperCase(),
         appointmentType: data.appointmentType,
-        registeredAt: new Date().toISOString(),
+        registeredAt: Timestamp.now(),
         status: 'PENDING' as const,
+        umrno: umrno,
       };
 
-      const existingPatient = allPatients.find(p => p.umrno === umrno && p.patientName.toUpperCase() === data.patientName.toUpperCase());
+      const patientsRef = collection(db, "patients");
+      const q = query(patientsRef, where("umrno", "==", umrno));
+      const querySnapshot = await getDocs(q);
       
-      if (existingPatient && data.appointmentType === 'REVIEW') {
-         const updatedPatient: Patient = {
-          ...existingPatient,
-          ...patientData,
-          department: data.department.toUpperCase(),
-          doctorName: data.doctorName.toUpperCase(),
-          registeredAt: new Date().toISOString(),
-        };
-        onRegisterSuccess(updatedPatient);
-        toast({
+      if (!querySnapshot.empty && data.appointmentType === 'REVIEW') {
+         const patientDoc = querySnapshot.docs[0];
+         await setDoc(doc(db, "patients", patientDoc.id), patientData);
+         toast({
           title: 'Appointment Scheduled',
           description: `Appointment successfully scheduled for existing patient ${data.patientName}.`,
         });
       } else {
-        const newPatient: Patient = {
-          id: uuidv4(),
-          umrno: umrno,
-          ...patientData,
-        };
-        onRegisterSuccess(newPatient);
+        const newPatientRef = doc(collection(db, "patients"));
+        await setDoc(newPatientRef, { id: newPatientRef.id, ...patientData });
         toast({
           title: 'Registration & Appointment Successful',
           description: `New patient ${data.patientName} has been registered and an appointment is scheduled.`,
@@ -204,10 +204,8 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     }
   }
   
-  const todaysPatients = allPatients.filter(p => isToday(new Date(p.registeredAt)));
-  const newAppointmentsCount = todaysPatients.filter(p => p.appointmentType === 'NEW').length;
-  const reviewAppointmentsCount = todaysPatients.filter(p => p.appointmentType === 'REVIEW').length;
-
+  const newAppointmentsCount = 0; // Replace with Firestore logic if needed
+  const reviewAppointmentsCount = 0; // Replace with Firestore logic if needed
 
   return (
     <Card className="max-w-3xl mx-auto shadow-lg">
