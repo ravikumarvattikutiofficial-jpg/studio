@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -14,8 +14,7 @@ import {
   FileText,
 } from 'lucide-react';
 import React from 'react';
-import { isToday } from 'date-fns';
-import { collection, addDoc, getDocs, query, where, doc, setDoc, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, addDoc, getDocs, query, where, doc, setDoc, Timestamp, startAt, endAt, orderBy, limit } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -37,21 +36,16 @@ import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { cn } from '@/lib/utils';
 import { db } from '@/lib/firebase';
 
-interface PatientFormProps {
-  onRegisterSuccess: (patient: DocumentReference) => void;
-  allPatientsFetcher: () => Promise<Patient[]>;
-}
-
 const UMR_PREFIX = 'UMRB';
 
-export function PatientForm({ onRegisterSuccess, allPatientsFetcher }: PatientFormProps) {
+export function PatientForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
-  const [allPatients, setAllPatients] = useState<Patient[]>([]);
-  const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
+  const [foundPatients, setFoundPatients] = useState<Patient[]>([]);
   const umrInputContainerRef = useRef<HTMLDivElement>(null);
   const [searchValue, setSearchValue] = useState("");
+  const [isSearching, setIsSearching] = useState(false);
 
 
   const form = useForm<PatientFormData>({
@@ -66,51 +60,53 @@ export function PatientForm({ onRegisterSuccess, allPatientsFetcher }: PatientFo
     },
   });
   
-  useEffect(() => {
-    allPatientsFetcher().then(setAllPatients);
-  },[allPatientsFetcher])
-
   const appointmentType = form.watch('appointmentType');
-  const umrValue = form.watch('umr_no');
-  
-  useEffect(() => {
-    if (appointmentType === 'REVIEW') {
-      const fullUmr = UMR_PREFIX + umrValue;
-      const selectedPatient = allPatients.find(p => p.umrno === fullUmr);
-      if (!selectedPatient || (selectedPatient.patientName.toUpperCase() !== form.getValues('patientName').toUpperCase())) {
-         form.reset({
-            umr_no: umrValue,
-            patientName: '',
-            contactNumber: '',
-            department: '',
-            doctorName: '',
-            appointmentType: 'NEW'
-         });
-         setSearchValue(umrValue);
-      }
+
+  const searchPatients = useCallback(async (searchTerm: string) => {
+    if (!searchTerm) {
+        setFoundPatients([]);
+        setIsPopoverOpen(false);
+        return;
     }
-  }, [umrValue, appointmentType, allPatients, form]);
+    setIsSearching(true);
+    const fullSearchTerm = UMR_PREFIX + searchTerm;
+    const patientsRef = collection(db, "patients");
+    
+    // Using a range query to find UMR numbers that start with the search term
+    const q = query(
+        patientsRef,
+        orderBy("umrno"),
+        startAt(fullSearchTerm),
+        endAt(fullSearchTerm + '\uf8ff'),
+        limit(10)
+    );
+
+    try {
+        const querySnapshot = await getDocs(q);
+        const patientsData = querySnapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+        } as Patient));
+        setFoundPatients(patientsData);
+        setIsPopoverOpen(patientsData.length > 0);
+    } catch (error) {
+        console.error("Error searching patients:", error);
+        toast({
+            variant: "destructive",
+            title: "Search Failed",
+            description: "Could not perform patient search.",
+        });
+    } finally {
+        setIsSearching(false);
+    }
+  }, [toast]);
+
 
   const handleUmrSearchChange = (value: string) => {
     const numericValue = value.replace(/\D/g, '');
     setSearchValue(numericValue);
-    form.setValue('umr_no', numericValue, { shouldValidate: true });
-    
-    if (numericValue) {
-      const fullSearchTerm = UMR_PREFIX + numericValue;
-      const results = allPatients.filter(p =>
-        p.umrno.toUpperCase().includes(fullSearchTerm.toUpperCase())
-      ).slice(0, 10);
-      setFilteredPatients(results);
-      setIsPopoverOpen(results.length > 0);
-    } else {
-      setFilteredPatients([]);
-      setIsPopoverOpen(false);
-      // Clear fields if search is cleared
-      form.setValue('patientName', '');
-      form.setValue('contactNumber', '');
-      form.setValue('appointmentType', 'NEW');
-    }
+    form.setValue('umr_no', numericValue, { shouldValidate: false });
+    searchPatients(numericValue);
   };
 
 
@@ -137,22 +133,13 @@ export function PatientForm({ onRegisterSuccess, allPatientsFetcher }: PatientFo
         doctorName: '', 
         appointmentType: 'NEW'
     });
-    setFilteredPatients([]);
+    setFoundPatients([]);
     setIsPopoverOpen(false);
     setSearchValue("");
   };
 
   const handleUmrBlur = () => {
-    const umrno = searchValue.toUpperCase();
-    form.setValue('umr_no', umrno, { shouldValidate: true });
-
-    if (!umrno) return;
-
-    const fullUmr = UMR_PREFIX + umrno;
-    const patient = allPatients.find(p => p.umrno === fullUmr);
-    if (patient) {
-      handlePatientSelect(patient);
-    }
+    setTimeout(() => setIsPopoverOpen(false), 150); // Delay to allow click on popover
   };
 
   async function onSubmit(data: PatientFormData) {
@@ -170,21 +157,25 @@ export function PatientForm({ onRegisterSuccess, allPatientsFetcher }: PatientFo
         status: 'PENDING' as const,
         umrno: umrno,
       };
-
-      const patientsRef = collection(db, "patients");
-      const q = query(patientsRef, where("umrno", "==", umrno));
-      const querySnapshot = await getDocs(q);
       
-      if (!querySnapshot.empty && data.appointmentType === 'REVIEW') {
-         const patientDoc = querySnapshot.docs[0];
-         await setDoc(doc(db, "patients", patientDoc.id), patientData);
+      const patientsRef = collection(db, "patients");
+      const q = query(patientsRef, where("umrno", "==", umrno), limit(1));
+      const querySnapshot = await getDocs(q);
+
+      let patientDocId: string | null = null;
+      if (!querySnapshot.empty) {
+        patientDocId = querySnapshot.docs[0].id;
+      }
+      
+      const docRef = patientDocId ? doc(db, "patients", patientDocId) : doc(patientsRef);
+      await setDoc(docRef, { ...patientData, id: docRef.id }, { merge: true });
+
+      if (data.appointmentType === 'REVIEW' && patientDocId) {
          toast({
           title: 'Appointment Scheduled',
           description: `Appointment successfully scheduled for existing patient ${data.patientName}.`,
         });
       } else {
-        const newPatientRef = doc(collection(db, "patients"));
-        await setDoc(newPatientRef, { id: newPatientRef.id, ...patientData });
         toast({
           title: 'Registration & Appointment Successful',
           description: `New patient ${data.patientName} has been registered and an appointment is scheduled.`,
@@ -204,8 +195,8 @@ export function PatientForm({ onRegisterSuccess, allPatientsFetcher }: PatientFo
     }
   }
   
-  const newAppointmentsCount = 0; // Replace with Firestore logic if needed
-  const reviewAppointmentsCount = 0; // Replace with Firestore logic if needed
+  const newAppointmentsCount = 0;
+  const reviewAppointmentsCount = 0;
 
   return (
     <Card className="max-w-3xl mx-auto shadow-lg">
@@ -240,11 +231,12 @@ export function PatientForm({ onRegisterSuccess, allPatientsFetcher }: PatientFo
                            <span className="pl-10 pr-2 text-muted-foreground font-medium">{UMR_PREFIX}</span>
                            <FormControl>
                             <Input
-                              placeholder="Enter number"
+                              placeholder="Enter number to search..."
                               className="uppercase pl-0"
                               value={searchValue}
                               onChange={(e) => handleUmrSearchChange(e.target.value)}
                               onBlur={handleUmrBlur}
+                              autoComplete="off"
                             />
                           </FormControl>
                         </div>
@@ -257,18 +249,24 @@ export function PatientForm({ onRegisterSuccess, allPatientsFetcher }: PatientFo
                       >
                         <Command>
                            <CommandList>
-                            <CommandEmpty>No patient found. Will register as new.</CommandEmpty>
-                            <CommandGroup>
-                              {filteredPatients.map((patient) => (
-                                <CommandItem
-                                  key={patient.id}
-                                  value={patient.umrno}
-                                  onSelect={() => handlePatientSelect(patient)}
-                                >
-                                  {patient.umrno} - {patient.patientName}
-                                </CommandItem>
-                              ))}
-                            </CommandGroup>
+                            {isSearching ? (
+                                <div className="p-2 text-sm text-center">Searching...</div>
+                            ) : (
+                                <>
+                                    <CommandEmpty>No patient found. Will register as new.</CommandEmpty>
+                                    <CommandGroup>
+                                    {foundPatients.map((patient) => (
+                                        <CommandItem
+                                        key={patient.id}
+                                        value={patient.umrno}
+                                        onSelect={() => handlePatientSelect(patient)}
+                                        >
+                                        {patient.umrno} - {patient.patientName}
+                                        </CommandItem>
+                                    ))}
+                                    </CommandGroup>
+                                </>
+                            )}
                           </CommandList>
                         </Command>
                       </PopoverContent>
@@ -290,9 +288,9 @@ export function PatientForm({ onRegisterSuccess, allPatientsFetcher }: PatientFo
                           placeholder="e.g., RAVI KUMAR" 
                           {...field} 
                           className={cn("pl-10 uppercase", {
-                            'font-bold text-black': appointmentType === 'REVIEW'
+                            'font-bold text-black bg-slate-100': appointmentType === 'REVIEW'
                           })}
-                          disabled={appointmentType === 'REVIEW'}
+                          readOnly={appointmentType === 'REVIEW'}
                         />
                       </FormControl>
                     </div>
@@ -313,9 +311,9 @@ export function PatientForm({ onRegisterSuccess, allPatientsFetcher }: PatientFo
                           placeholder="e.g., 9876543210" 
                           {...field} 
                           className={cn("pl-10", {
-                            'font-bold text-black': appointmentType === 'REVIEW'
+                            'font-bold text-black bg-slate-100': appointmentType === 'REVIEW'
                           })}
-                          disabled={appointmentType === 'REVIEW'}
+                          readOnly={appointmentType === 'REVIEW'}
                         />
                       </FormControl>
                     </div>
@@ -364,10 +362,10 @@ export function PatientForm({ onRegisterSuccess, allPatientsFetcher }: PatientFo
                         <FormControl>
                             <RadioGroup
                             onValueChange={(value) => {
-                                field.onChange(value);
-                                if (value === 'NEW') {
+                                if (field.value === 'REVIEW' && value === 'NEW') {
                                     handleClear();
                                 }
+                                field.onChange(value);
                             }}
                             value={field.value}
                             className="flex space-x-4"
@@ -380,7 +378,7 @@ export function PatientForm({ onRegisterSuccess, allPatientsFetcher }: PatientFo
                             </FormItem>
                             <FormItem className="flex items-center space-x-2 space-y-0">
                                 <FormControl>
-                                <RadioGroupItem value="REVIEW" disabled={appointmentType !== 'REVIEW'} />
+                                <RadioGroupItem value="REVIEW" />
                                 </FormControl>
                                 <FormLabel className="font-normal">Review</FormLabel>
                             </FormItem>

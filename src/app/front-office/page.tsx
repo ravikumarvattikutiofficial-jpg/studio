@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Loader2, Search, XCircle } from 'lucide-react';
-import { collection, getDocs, query, where, Timestamp, orderBy, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, Timestamp, orderBy, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { PatientForm } from '@/components/patient-form';
 import { PatientList } from '@/components/patient-list';
@@ -86,7 +86,6 @@ export default function FrontOfficePage() {
       );
     }
     
-    // Date filtering is now done by the Firestore query, so no need to filter here again.
     setFilteredPatients(newFilteredPatients);
   }, [searchTerm, patients]);
 
@@ -102,16 +101,9 @@ export default function FrontOfficePage() {
     setAppliedDateRange(todaysRange);
   };
 
-  const fetchAllPatientsForSearch = useCallback(async () => {
-    const q = query(collection(db, "patients"), orderBy("patientName"));
-    const querySnapshot = await getDocs(q);
-    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
-  }, []);
-
-
   return (
     <div className="flex flex-col space-y-8">
-      <PatientForm onRegisterSuccess={() => {}} allPatientsFetcher={fetchAllPatientsForSearch} />
+      <PatientForm />
       <div id="patient-list">
         <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-center font-headline text-foreground mb-4 sm:mb-6">
           Registered Patients / Appointments
