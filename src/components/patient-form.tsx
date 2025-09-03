@@ -201,25 +201,28 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                   <FormItem>
                     <FormLabel>UMR Number</FormLabel>
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                      <div ref={umrInputContainerRef}>
-                        <PopoverTrigger asChild>
-                           <div className="relative">
-                              <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                              <FormControl>
-                                <Input
-                                  placeholder="Enter UMR Number to search or register"
-                                  className="pl-10 uppercase"
-                                  value={searchValue}
-                                  onChange={(e) => handleUmrSearchChange(e.target.value)}
-                                  onBlur={() => {
-                                      // ensure form value is up to date on blur
-                                      form.setValue('umr_no', searchValue, { shouldValidate: true });
-                                  }}
-                                />
-                              </FormControl>
-                          </div>
-                        </PopoverTrigger>
-                      </div>
+                      <PopoverTrigger asChild>
+                        <div ref={umrInputContainerRef} className="relative">
+                          <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                          <FormControl>
+                            <Input
+                              placeholder="Enter UMR Number to search or register"
+                              className="pl-10 uppercase"
+                              value={searchValue}
+                              onChange={(e) => handleUmrSearchChange(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && isPopoverOpen) {
+                                  e.preventDefault();
+                                }
+                              }}
+                              onBlur={() => {
+                                  // ensure form value is up to date on blur
+                                  form.setValue('umr_no', searchValue, { shouldValidate: true });
+                              }}
+                            />
+                          </FormControl>
+                        </div>
+                      </PopoverTrigger>
                       <PopoverContent 
                         className="p-0"
                         style={{ width: umrInputContainerRef.current?.offsetWidth }}
