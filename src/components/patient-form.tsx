@@ -59,20 +59,31 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
 
   const filteredPatients = watchUmrNo
     ? allPatients
-        .filter(p => p.umrno.replace('UMR', '').startsWith(watchUmrNo))
+        .filter(p => p.umrno.replace('UMR', '').toLowerCase().startsWith(watchUmrNo.toLowerCase()))
         .slice(0, 10)
     : [];
 
   const handlePatientSelect = (patient: Patient) => {
-    form.setValue('umr_no', patient.umrno.replace('UMR', ''));
-    form.setValue('patientName', patient.patientName);
-    form.setValue('contactNumber', patient.contactNumber);
-    form.setValue('department', patient.department);
-    form.setValue('doctorName', patient.doctorName);
-    form.setValue('appointmentType', 'REVIEW');
+    form.reset({
+        umr_no: patient.umrno.replace('UMR', ''),
+        patientName: patient.patientName,
+        contactNumber: patient.contactNumber,
+        department: patient.department,
+        doctorName: patient.doctorName,
+        appointmentType: 'REVIEW'
+    });
     setOpen(false);
     setIsPatientSelected(true);
   };
+  
+  useEffect(() => {
+    if (watchUmrNo && !isPatientSelected) {
+        setOpen(true);
+    } else {
+        setOpen(false);
+    }
+  }, [watchUmrNo, isPatientSelected]);
+
 
   async function onSubmit(data: PatientFormData) {
     setIsSubmitting(true);
@@ -89,7 +100,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
         registeredAt: new Date().toISOString(),
       };
 
-      if (existingPatient && isPatientSelected) {
+      if (existingPatient) {
         const updatedPatient: Patient = {
           ...existingPatient,
           ...patientData,
@@ -111,8 +122,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
           description: `New patient ${data.patientName} has been registered and an appointment is scheduled.`,
         });
       }
-      form.reset({umr_no: '', patientName: '', contactNumber: '', department: '', doctorName: '', appointmentType: 'NEW'});
-      setIsPatientSelected(false);
+      handleClear();
 
     } catch (error) {
       console.error('Submission failed:', error);
@@ -131,22 +141,12 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     setIsPatientSelected(false);
   }
 
-  useEffect(() => {
-    if (watchUmrNo) {
-        setOpen(true);
-        // If user continues typing after selecting a patient, it means they want to search for a new one
-        if (isPatientSelected && !filteredPatients.some(p => p.umrno.replace('UMR', '') === watchUmrNo)) {
-            setIsPatientSelected(false);
-            form.setValue('patientName', '');
-            form.setValue('contactNumber', '');
-            form.setValue('department', '');
-            form.setValue('doctorName', '');
-            form.setValue('appointmentType', 'NEW');
-        }
-    } else {
-        setOpen(false);
+  const handleUmrChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (isPatientSelected){
+        handleClear();
     }
-  }, [watchUmrNo, form, isPatientSelected, filteredPatients]);
+    form.setValue('umr_no', e.target.value);
+  }
 
 
   return (
@@ -174,6 +174,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                                         placeholder="12345"
                                         className="rounded-l-none uppercase"
                                         {...field}
+                                        onChange={handleUmrChange}
                                         autoComplete="off"
                                     />
                                 </FormControl>
