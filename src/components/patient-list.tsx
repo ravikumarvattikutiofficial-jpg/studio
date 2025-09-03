@@ -31,34 +31,36 @@ export function PatientList({ patients }: PatientListProps) {
 
   return (
     <Card className="shadow-lg">
-        <Table>
-            <TableHeader>
-                <TableRow>
-                    <TableHead className="w-[150px]">UMR No</TableHead>
-                    <TableHead>Patient Name</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Doctor</TableHead>
-                    <TableHead>Department</TableHead>
-                    <TableHead className="text-right">Registered At</TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {patients.map((patient) => (
-                <TableRow key={patient.id}>
-                    <TableCell className="font-medium">{patient.umrno}</TableCell>
-                    <TableCell>{patient.patientName}</TableCell>
-                    <TableCell>
-                         <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'}>
-                            {patient.appointmentType}
-                        </Badge>
-                    </TableCell>
-                    <TableCell>{patient.doctorName}</TableCell>
-                    <TableCell>{patient.department}</TableCell>
-                    <TableCell className="text-right">{format(new Date(patient.registeredAt), 'p')}</TableCell>
-                </TableRow>
-                ))}
-            </TableBody>
-        </Table>
+        <div className="max-h-[500px] overflow-y-auto">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead className="w-[150px]">UMR No</TableHead>
+                        <TableHead>Patient Name</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Doctor</TableHead>
+                        <TableHead>Department</TableHead>
+                        <TableHead className="text-right">Registered At</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {patients.map((patient) => (
+                    <TableRow key={patient.id}>
+                        <TableCell className="font-medium">{patient.umrno}</TableCell>
+                        <TableCell>{patient.patientName}</TableCell>
+                        <TableCell>
+                            <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'}>
+                                {patient.appointmentType}
+                            </Badge>
+                        </TableCell>
+                        <TableCell>{patient.doctorName}</TableCell>
+                        <TableCell>{patient.department}</TableCell>
+                        <TableCell className="text-right">{format(new Date(patient.registeredAt), 'dd/MM/yy p')}</TableCell>
+                    </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+        </div>
     </Card>
   );
 }
