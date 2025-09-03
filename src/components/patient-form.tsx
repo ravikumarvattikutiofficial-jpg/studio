@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, KeyboardEvent } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { v4 as uuidv4 } from 'uuid';
@@ -44,7 +44,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   const { toast } = useToast();
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
-  const umrInputRef = useRef<HTMLInputElement>(null);
+  const umrInputContainerRef = useRef<HTMLDivElement>(null);
 
   const form = useForm<PatientFormData>({
     resolver: zodResolver(patientFormSchema),
@@ -106,7 +106,6 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
       appointmentType: 'REVIEW'
     });
     setIsPopoverOpen(false);
-    umrInputRef.current?.focus();
   };
   
   const handleClear = () => {
@@ -136,7 +135,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
         registeredAt: new Date().toISOString(),
       };
 
-      const existingPatient = allPatients.find(p => p.umrno === umrno);
+      const existingPatient = allPatients.find(p => p.umrno === umrno && p.patientName === data.patientName);
       
       if (existingPatient && data.appointmentType === 'REVIEW') {
          const updatedPatient: Patient = {
@@ -194,34 +193,28 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                   <FormItem>
                     <FormLabel>UMR Number</FormLabel>
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                      <PopoverTrigger asChild>
-                         <div className="relative" ref={umrInputRef}>
-                            <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                            {/* This Input is only for display inside the trigger */}
-                            <Input
-                              placeholder="Enter UMR Number to search or register"
-                              className="pl-10 uppercase"
-                              value={field.value}
-                              readOnly
-                            />
-                        </div>
-                      </PopoverTrigger>
+                      <div ref={umrInputContainerRef}>
+                        <PopoverTrigger asChild>
+                           <div className="relative">
+                              <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                              <FormControl>
+                                <Input
+                                  placeholder="Enter UMR Number to search or register"
+                                  className="pl-10 uppercase"
+                                  {...field}
+                                  onChange={(e) => handleUmrChange(e.target.value)}
+                                />
+                              </FormControl>
+                          </div>
+                        </PopoverTrigger>
+                      </div>
                       <PopoverContent 
                         className="p-0"
-                        style={{ width: umrInputRef.current?.offsetWidth }}
+                        style={{ width: umrInputContainerRef.current?.offsetWidth }}
                         onOpenAutoFocus={(e) => e.preventDefault()}
                         align="start"
                       >
                         <Command shouldFilter={false}>
-                          <div className="relative">
-                             <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                              <CommandInput
-                                placeholder="Enter UMR Number..."
-                                value={field.value}
-                                onValueChange={handleUmrChange}
-                                className="pl-10 uppercase"
-                              />
-                          </div>
                           <CommandList>
                             <CommandEmpty>No patient found. Will register as new.</CommandEmpty>
                             <CommandGroup>
@@ -382,5 +375,3 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     </Card>
   );
 }
-
-    
