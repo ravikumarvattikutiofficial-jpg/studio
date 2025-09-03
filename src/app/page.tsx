@@ -24,10 +24,15 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(true);
   const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [dateRange, setDateRange] = useState<DateRange | undefined>(getTodaysDateRange());
-  const [appliedDateRange, setAppliedDateRange] = useState<DateRange | undefined>(getTodaysDateRange());
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [appliedDateRange, setAppliedDateRange] = useState<DateRange | undefined>(undefined);
 
   useEffect(() => {
+    // Set initial date range on client-side to avoid hydration errors
+    const todaysRange = getTodaysDateRange();
+    setDateRange(todaysRange);
+    setAppliedDateRange(todaysRange);
+    
     try {
       const storedPatients = localStorage.getItem(PATIENTS_STORAGE_KEY);
       if (storedPatients) {
