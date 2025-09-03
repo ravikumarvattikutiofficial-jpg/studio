@@ -22,7 +22,7 @@ import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 
 const menuItems = [
   { href: '/front-office', label: 'Front Office', icon: LayoutDashboard },
-  { href: '/doctor', label: 'Doctor View', icon: Stethoscope, disabled: true, tag: 'Soon' },
+  { href: '/doctor', label: 'Doctor View', icon: Stethoscope },
 ];
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
