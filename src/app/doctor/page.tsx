@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Stethoscope, Clock, Loader2, CalendarOff, CheckCircle2 } from "lucide-react";
+import { Stethoscope, Clock, Loader2, CalendarOff, CheckCircle2, UserPlus, UserCheck } from "lucide-react";
 import type { Patient } from '@/lib/types';
 import { format, isToday } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -82,85 +82,84 @@ export default function DoctorPage() {
   const newCompletedCount = newAppointments.filter(p => p.status === 'COMPLETED').length;
   const reviewCompletedCount = reviewAppointments.filter(p => p.status === 'COMPLETED').length;
 
+  const newPendingCount = newAppointmentsCount - newCompletedCount;
+  const reviewPendingCount = reviewAppointmentsCount - reviewCompletedCount;
+
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
        <Card className="shadow-lg">
-        <CardHeader>
-            <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
+        <CardHeader className="p-4">
+            <div className="flex flex-col gap-4">
                 <div>
-                    <CardTitle className="flex items-center gap-3 text-2xl font-headline">
-                        <Stethoscope className="w-8 h-8 text-primary" />
-                        Today's Appointments
+                    <CardTitle className="flex items-center gap-3 text-xl font-headline">
+                        <Stethoscope className="w-7 h-7 text-primary" />
+                        Today's Rota
                     </CardTitle>
-                    <CardDescription>A list of your patients scheduled for today, {format(new Date(), 'MMMM dd, yyyy')}.</CardDescription>
+                    <CardDescription className="text-xs">{format(new Date(), 'MMMM dd, yyyy')}</CardDescription>
                 </div>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-center bg-secondary p-3 rounded-lg w-full sm:w-auto">
-                    <div className="border-r pr-4">
-                        <p className="text-sm font-medium text-muted-foreground">New</p>
-                        <p className="text-2xl font-bold text-accent">{newAppointmentsCount}</p>
+                 <div className="grid grid-cols-2 gap-3 text-center bg-secondary p-3 rounded-lg">
+                    <div className="flex items-center justify-center gap-2 border-r pr-2">
+                        <UserPlus className="w-5 h-5 text-accent" />
+                        <div>
+                             <p className="text-xs font-medium text-muted-foreground">New</p>
+                             <p className="text-sm font-bold"><span className="text-primary">{newCompletedCount}</span> / {newAppointmentsCount}</p>
+                        </div>
                     </div>
-                     <div>
-                        <p className="text-sm font-medium text-muted-foreground">Review</p>
-                        <p className="text-2xl font-bold">{reviewAppointmentsCount}</p>
+                    <div className="flex items-center justify-center gap-2">
+                        <UserCheck className="w-5 h-5 text-blue-600" />
+                         <div>
+                            <p className="text-xs font-medium text-muted-foreground">Review</p>
+                            <p className="text-sm font-bold"><span className="text-primary">{reviewCompletedCount}</span> / {reviewAppointmentsCount}</p>
+                        </div>
                     </div>
-                     <div className="border-r pr-4">
-                        <p className="text-sm font-medium text-muted-foreground">New Done</p>
-                        <p className="text-lg font-bold text-primary">{newCompletedCount} / {newAppointmentsCount}</p>
-                    </div>
-                     <div>
-                        <p className="text-sm font-medium text-muted-foreground">Review Done</p>
-                        <p className="text-lg font-bold text-primary">{reviewCompletedCount} / {reviewAppointmentsCount}</p>
-                    </div>
-                </div>
+                 </div>
             </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
             {isLoading ? (
                 <div className="flex flex-col items-center justify-center gap-4 py-16 text-muted-foreground">
                     <Loader2 className="w-10 h-10 animate-spin text-primary" />
-                    <p>Loading today's appointments...</p>
+                    <p>Loading appointments...</p>
                 </div>
             ) : todaysPatients.length > 0 ? (
-                <div className="border rounded-md">
+                <div className="border-t">
                     <Table>
                         <TableHeader>
                         <TableRow>
-                            <TableHead className="w-[120px]">Time</TableHead>
-                            <TableHead>UMR No.</TableHead>
-                            <TableHead>Patient Name</TableHead>
-                            <TableHead>Appointment Type</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead className="text-center">Action</TableHead>
+                            <TableHead className="w-[100px] text-xs">Time</TableHead>
+                            <TableHead className="text-xs">Patient</TableHead>
+                            <TableHead className="text-xs">Type</TableHead>
+                            <TableHead className="text-center text-xs">Action</TableHead>
                         </TableRow>
                         </TableHeader>
                         <TableBody>
                         {todaysPatients.map((patient) => (
                             <TableRow key={patient.id} className={patient.status === 'COMPLETED' ? 'bg-secondary/50' : ''}>
-                                <TableCell className="font-medium flex items-center gap-2">
-                                    <Clock className="w-4 h-4 text-muted-foreground" />
+                                <TableCell className="text-xs font-medium flex items-center gap-1 py-3 px-2">
+                                    <Clock className="w-3 h-3 text-muted-foreground" />
                                     {format(new Date(patient.registeredAt), 'p')}
                                 </TableCell>
-                                <TableCell>{patient.umrno}</TableCell>
-                                <TableCell>{patient.patientName}</TableCell>
-                                <TableCell>
+                                <TableCell className="text-xs py-3 px-2">
+                                    <p className="font-semibold">{patient.patientName}</p>
+                                    <p className="text-muted-foreground">{patient.umrno}</p>
+                                </TableCell>
+                                <TableCell className="text-xs py-3 px-2">
                                     <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'}>
                                         {patient.appointmentType}
                                     </Badge>
                                 </TableCell>
-                                <TableCell>
-                                    <Badge variant={patient.status === 'COMPLETED' ? 'outline' : 'destructive'}>
-                                        {patient.status}
-                                    </Badge>
-                                </TableCell>
-                                <TableCell className="text-center">
+                                <TableCell className="text-center py-3 px-2">
                                     {patient.status === 'PENDING' ? (
-                                        <Button size="sm" onClick={() => handleMarkAsCompleted(patient.id)}>
-                                            <CheckCircle2 className="mr-2 h-4 w-4" />
-                                            Complete
+                                        <Button size="sm" className="h-8 text-xs" onClick={() => handleMarkAsCompleted(patient.id)}>
+                                            <CheckCircle2 className="mr-1.5 h-3 w-3" />
+                                            Done
                                         </Button>
                                     ) : (
-                                        <span className="text-sm text-primary font-semibold">Completed</span>
+                                        <div className="flex items-center justify-center text-xs text-primary font-semibold">
+                                            <CheckCircle2 className="mr-1.5 h-4 w-4" />
+                                            <span>Completed</span>
+                                        </div>
                                     )}
                                 </TableCell>
                             </TableRow>
@@ -172,7 +171,7 @@ export default function DoctorPage() {
                 <div className="flex flex-col items-center justify-center gap-4 py-16 text-center text-muted-foreground bg-card rounded-lg">
                     <CalendarOff className="w-12 h-12" />
                     <h3 className="text-xl font-semibold">No Appointments Today</h3>
-                    <p className="max-w-sm">There are no patients scheduled for today. Check the Front Office page to register new patients.</p>
+                    <p className="max-w-xs text-sm">There are no patients scheduled for today.</p>
                 </div>
             )}
         </CardContent>
