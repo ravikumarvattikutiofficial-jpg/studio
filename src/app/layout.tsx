@@ -4,8 +4,8 @@ import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: 'MediRegister',
-  description: 'Patient Appointment System',
+  title: 'Renova Century Pulse',
+  description: 'Patient Appointment System for Renova Century Pulse',
 };
 
 export default function RootLayout({

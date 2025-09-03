@@ -18,6 +18,7 @@ export default function Home() {
   const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
+  const [appliedDateRange, setAppliedDateRange] = useState<DateRange | undefined>();
 
   useEffect(() => {
     try {
@@ -48,15 +49,19 @@ export default function Home() {
       );
     }
 
-    if (dateRange?.from && dateRange?.to) {
+    if (appliedDateRange?.from && appliedDateRange?.to) {
         newFilteredPatients = newFilteredPatients.filter(p => {
             const patientDate = new Date(p.registeredAt);
-            return patientDate >= dateRange.from! && patientDate <= dateRange.to!;
+            return patientDate >= appliedDateRange.from! && patientDate <= appliedDateRange.to!;
         });
     }
 
     setFilteredPatients(newFilteredPatients);
-  }, [searchTerm, dateRange, patients]);
+  }, [searchTerm, appliedDateRange, patients]);
+
+  const handleDateSearch = () => {
+    setAppliedDateRange(dateRange);
+  };
 
 
   const addPatient = useCallback((patient: Patient) => {
@@ -88,7 +93,7 @@ export default function Home() {
           <div className="flex items-center">
             <ClipboardPlus className="w-6 h-6 mr-2 text-primary" />
             <h1 className="text-2xl font-bold tracking-tight font-headline text-foreground">
-              MediRegister
+              Renova Century Pulse
             </h1>
           </div>
           <Button variant="ghost" size="icon" asChild>
@@ -107,17 +112,25 @@ export default function Home() {
               Registered Patients / Appointments
             </h2>
             <div className="max-w-4xl mx-auto p-4 mb-6 bg-card rounded-lg shadow-md">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                     <div className="relative">
+                        <label htmlFor='search-input' className='sr-only'>Search by Name, UMR, Phone...</label>
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                         <Input
+                            id='search-input'
                             placeholder="Search by Name, UMR, Phone..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="pl-10"
                         />
                     </div>
-                    <DateRangePicker date={dateRange} onDateChange={setDateRange} />
+                    <div className="grid grid-cols-[1fr_auto] gap-2">
+                        <DateRangePicker date={dateRange} onDateChange={setDateRange} />
+                         <Button onClick={handleDateSearch} disabled={!dateRange?.from || !dateRange?.to}>
+                            <Search className="h-4 w-4 mr-2" />
+                            Search
+                        </Button>
+                    </div>
                 </div>
             </div>
 
@@ -133,7 +146,7 @@ export default function Home() {
       </main>
       <footer className="py-6 mt-auto border-t">
         <div className="container text-center text-muted-foreground text-sm">
-          &copy; {new Date().getFullYear()} MediRegister. All rights reserved.
+          &copy; {new Date().getFullYear()} Renova Century Pulse. All rights reserved.
         </div>
       </footer>
     </div>
