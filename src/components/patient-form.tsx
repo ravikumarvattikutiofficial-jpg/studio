@@ -17,7 +17,6 @@ import { Button } from '@/components/ui/button';
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -57,13 +56,14 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   
   const watchUmrNo = form.watch('umr_no');
 
-  const filteredPatients = watchUmrNo
+  const filteredPatients = watchUmrNo && !isPatientSelected
     ? allPatients
         .filter(p => p.umrno.replace('UMR', '').toLowerCase().startsWith(watchUmrNo.toLowerCase()))
         .slice(0, 10)
     : [];
 
   const handlePatientSelect = (patient: Patient) => {
+    setIsPatientSelected(true);
     form.reset({
         umr_no: patient.umrno.replace('UMR', ''),
         patientName: patient.patientName,
@@ -73,16 +73,15 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
         appointmentType: 'REVIEW'
     });
     setOpen(false);
-    setIsPatientSelected(true);
   };
   
   useEffect(() => {
-    if (watchUmrNo && !isPatientSelected) {
+    if (watchUmrNo && filteredPatients.length > 0 && !isPatientSelected) {
         setOpen(true);
     } else {
         setOpen(false);
     }
-  }, [watchUmrNo, isPatientSelected]);
+  }, [watchUmrNo, filteredPatients.length, isPatientSelected]);
 
 
   async function onSubmit(data: PatientFormData) {
@@ -100,7 +99,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
         registeredAt: new Date().toISOString(),
       };
 
-      if (existingPatient) {
+      if (existingPatient && isPatientSelected) {
         const updatedPatient: Patient = {
           ...existingPatient,
           ...patientData,
@@ -143,11 +142,13 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
 
   const handleUmrChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (isPatientSelected){
-        handleClear();
+        setIsPatientSelected(false);
+        form.setValue('patientName', '');
+        form.setValue('contactNumber', '');
+        form.setValue('appointmentType', 'NEW');
     }
     form.setValue('umr_no', e.target.value);
   }
-
 
   return (
     <Card className="max-w-3xl mx-auto shadow-lg">
@@ -182,9 +183,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
                                 <Command>
                                     <CommandList>
-                                        {!filteredPatients.length && watchUmrNo ? (
-                                            <div className="p-4 text-sm">No patient found. Will register as new.</div>
-                                        ) : (
+                                        <CommandEmpty>No patient found. Will register as new.</CommandEmpty>
                                         <CommandGroup>
                                             {filteredPatients.map((patient) => (
                                                 <CommandItem
@@ -196,7 +195,6 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                                                 </CommandItem>
                                             ))}
                                         </CommandGroup>
-                                        )}
                                     </CommandList>
                                 </Command>
                             </PopoverContent>
@@ -281,6 +279,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                             onValueChange={field.onChange}
                             value={field.value}
                             className="flex space-x-4"
+                            disabled={isPatientSelected}
                             >
                             <FormItem className="flex items-center space-x-2 space-y-0">
                                 <FormControl>
