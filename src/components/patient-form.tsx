@@ -39,6 +39,8 @@ interface PatientFormProps {
   allPatients: Patient[];
 }
 
+const UMR_PREFIX = 'UMRB00';
+
 export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -65,7 +67,8 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   
   useEffect(() => {
     if (appointmentType === 'REVIEW') {
-      const selectedPatient = allPatients.find(p => p.umrno === umrValue);
+      const fullUmr = UMR_PREFIX + umrValue;
+      const selectedPatient = allPatients.find(p => p.umrno === fullUmr);
       if (!selectedPatient || (selectedPatient.patientName.toUpperCase() !== form.getValues('patientName').toUpperCase())) {
          form.reset({
             umr_no: umrValue,
@@ -81,13 +84,14 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   }, [umrValue, appointmentType, allPatients, form]);
 
   const handleUmrSearchChange = (value: string) => {
-    const upperValue = value.toUpperCase();
-    setSearchValue(upperValue);
-    form.setValue('umr_no', upperValue, { shouldValidate: true });
+    const numericValue = value.replace(/\D/g, '');
+    setSearchValue(numericValue);
+    form.setValue('umr_no', numericValue, { shouldValidate: true });
     
-    if (upperValue) {
+    if (numericValue) {
+      const fullSearchTerm = UMR_PREFIX + numericValue;
       const results = allPatients.filter(p =>
-        p.umrno.toUpperCase().includes(upperValue)
+        p.umrno.toUpperCase().includes(fullSearchTerm.toUpperCase())
       ).slice(0, 10);
       setFilteredPatients(results);
       setIsPopoverOpen(results.length > 0);
@@ -103,15 +107,16 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
 
 
   const handlePatientSelect = (patient: Patient) => {
+    const umrSuffix = patient.umrno.replace(UMR_PREFIX, '');
     form.reset({
-      umr_no: patient.umrno,
+      umr_no: umrSuffix,
       patientName: patient.patientName,
       contactNumber: patient.contactNumber,
       department: '',
       doctorName: '',
       appointmentType: 'REVIEW'
     });
-    setSearchValue(patient.umrno);
+    setSearchValue(umrSuffix);
     setIsPopoverOpen(false);
   };
   
@@ -135,7 +140,8 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
 
     if (!umrno) return;
 
-    const patient = allPatients.find(p => p.umrno === umrno);
+    const fullUmr = UMR_PREFIX + umrno;
+    const patient = allPatients.find(p => p.umrno === fullUmr);
     if (patient) {
       handlePatientSelect(patient);
     }
@@ -144,7 +150,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   async function onSubmit(data: PatientFormData) {
     setIsSubmitting(true);
     try {
-      const umrno = data.umr_no.toUpperCase();
+      const umrno = UMR_PREFIX + data.umr_no.toUpperCase();
       
       const patientData = {
         patientName: data.patientName.toUpperCase(),
@@ -214,12 +220,13 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                     <FormLabel>UMR Number</FormLabel>
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
                       <PopoverTrigger asChild>
-                        <div ref={umrInputContainerRef} className="relative">
+                        <div ref={umrInputContainerRef} className="relative flex items-center">
                           <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                          <FormControl>
+                           <span className="pl-10 pr-2 text-muted-foreground font-medium">{UMR_PREFIX}</span>
+                           <FormControl>
                             <Input
-                              placeholder="Enter UMR Number to search or register"
-                              className="pl-10 uppercase"
+                              placeholder="Enter number"
+                              className="uppercase pl-0"
                               value={searchValue}
                               onChange={(e) => handleUmrSearchChange(e.target.value)}
                               onKeyDown={(e) => {
@@ -399,3 +406,5 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     </Card>
   );
 }
+
+    

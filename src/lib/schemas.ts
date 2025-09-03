@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const patientFormSchema = z.object({
-  umr_no: z.string().min(1, 'UMR Number is required.'),
+  umr_no: z.string().min(1, 'UMR Number is required.').regex(/^\d+$/, 'UMR number must contain only digits.'),
   patientName: z.string().min(1, 'Patient name is required.'),
   contactNumber: z
     .string()
@@ -15,3 +15,5 @@ export const patientFormSchema = z.object({
 });
 
 export type PatientFormData = z.infer<typeof patientFormSchema>;
+
+    
