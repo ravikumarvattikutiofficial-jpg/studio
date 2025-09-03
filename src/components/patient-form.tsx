@@ -14,6 +14,7 @@ import {
   FileText,
 } from 'lucide-react';
 import React from 'react';
+import { isToday } from 'date-fns';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -201,12 +202,27 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
       setIsSubmitting(false);
     }
   }
+  
+  const todaysPatients = allPatients.filter(p => isToday(new Date(p.registeredAt)));
+  const newAppointmentsCount = todaysPatients.filter(p => p.appointmentType === 'NEW').length;
+  const reviewAppointmentsCount = todaysPatients.filter(p => p.appointmentType === 'REVIEW').length;
+
 
   return (
     <Card className="max-w-3xl mx-auto shadow-lg">
       <CardHeader>
-        <CardTitle className="text-2xl font-headline">New Appointment</CardTitle>
-        <CardDescription>Fill in the details below to schedule an appointment.</CardDescription>
+        <div className="flex justify-between items-start">
+            <div>
+                <CardTitle className="text-2xl font-headline">New Appointment</CardTitle>
+                <CardDescription>Fill in the details below to schedule an appointment.</CardDescription>
+            </div>
+            <div className="text-right flex-shrink-0 ml-4">
+                 <p className="text-sm font-medium text-muted-foreground">Today's Total</p>
+                 <p className="text-lg font-bold">
+                    <span className="text-primary">{newAppointmentsCount}</span> New | <span className="text-accent">{reviewAppointmentsCount}</span> Review
+                </p>
+            </div>
+        </div>
       </CardHeader>
       <CardContent>
         <Form {...form}>
