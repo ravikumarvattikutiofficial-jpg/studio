@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { v4 as uuidv4 } from 'uuid';
@@ -29,7 +29,7 @@ import { patientFormSchema, type PatientFormData } from '@/lib/schemas';
 import { useToast } from '@/hooks/use-toast';
 import type { Patient } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from './ui/command';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 
 interface PatientFormProps {
@@ -41,7 +41,6 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [umrSearch, setUmrSearch] = useState("");
   const [isPatientSelected, setIsPatientSelected] = useState(false);
 
   const form = useForm<PatientFormData>({
@@ -55,10 +54,12 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
       appointmentType: 'NEW',
     },
   });
+  
+  const watchUmrNo = form.watch('umr_no');
 
-  const filteredPatients = umrSearch
+  const filteredPatients = watchUmrNo
     ? allPatients
-        .filter(p => p.umrno.replace('UMR', '').startsWith(umrSearch))
+        .filter(p => p.umrno.replace('UMR', '').startsWith(watchUmrNo))
         .slice(0, 10)
     : [];
 
@@ -70,7 +71,6 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     form.setValue('doctorName', patient.doctorName);
     form.setValue('appointmentType', 'REVIEW');
     setOpen(false);
-    setUmrSearch(patient.umrno.replace('UMR', ''));
     setIsPatientSelected(true);
   };
 
@@ -112,7 +112,6 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
         });
       }
       form.reset({umr_no: '', patientName: '', contactNumber: '', department: '', doctorName: '', appointmentType: 'NEW'});
-      setUmrSearch("");
       setIsPatientSelected(false);
 
     } catch (error) {
@@ -129,31 +128,24 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
 
   const handleClear = () => {
     form.reset({umr_no: '', patientName: '', contactNumber: '', department: '', doctorName: '', appointmentType: 'NEW'});
-    setUmrSearch("");
     setIsPatientSelected(false);
   }
 
-  const handleUmrChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    setUmrSearch(value);
-    form.setValue('umr_no', value, { shouldValidate: true });
-    
-    if (isPatientSelected) {
-      // Clear other fields if user starts typing again after selecting a patient
-      form.setValue('patientName', '');
-      form.setValue('contactNumber', '');
-      form.setValue('department', '');
-      form.setValue('doctorName', '');
-      form.setValue('appointmentType', 'NEW');
-      setIsPatientSelected(false);
-    }
-
-    if (value) {
+  React.useEffect(() => {
+    if (watchUmrNo) {
+      if (isPatientSelected && !filteredPatients.some(p => p.umrno.replace('UMR', '') === watchUmrNo)) {
+          setIsPatientSelected(false);
+          form.setValue('patientName', '');
+          form.setValue('contactNumber', '');
+          form.setValue('department', '');
+          form.setValue('doctorName', '');
+          form.setValue('appointmentType', 'NEW');
+      }
       setOpen(true);
     } else {
       setOpen(false);
     }
-  };
+  }, [watchUmrNo, isPatientSelected, form, filteredPatients]);
 
 
   return (
@@ -180,8 +172,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                                     <Input
                                         placeholder="12345"
                                         className="rounded-l-none uppercase"
-                                        value={umrSearch}
-                                        onChange={handleUmrChange}
+                                        {...field}
                                         autoComplete="off"
                                     />
                                 </FormControl>
@@ -189,7 +180,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
                                 <Command>
                                     <CommandList>
-                                        {!filteredPatients.length && umrSearch ? (
+                                        {!filteredPatients.length && watchUmrNo ? (
                                             <div className="p-4 text-sm">No patient found. Will register as new.</div>
                                         ) : (
                                         <CommandGroup>
