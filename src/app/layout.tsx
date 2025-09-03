@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/toaster";
 import { AppLayout } from '@/components/app-layout';
 
+
 export const metadata: Metadata = {
   title: 'Renova Century Pulse',
   description: 'Patient Appointment System for Renova Century Pulse',

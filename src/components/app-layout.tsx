@@ -34,6 +34,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (!isClient) {
+    // Render only children on the server or during the initial client render
     return <>{children}</>;
   }
 
