@@ -6,9 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { v4 as uuidv4 } from 'uuid';
 import {
   Building,
-  FileText,
   Loader2,
-  MessageSquare,
   Phone,
   Stethoscope,
   User,
@@ -25,76 +23,85 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from '@/components/ui/radio-group';
-import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { patientFormSchema, type PatientFormData } from '@/lib/schemas';
 import { useToast } from '@/hooks/use-toast';
-import { validatePatientDetails } from '@/ai/flows/validate-patient-details';
-import { categorizePatientReviews } from '@/ai/flows/categorize-patient-reviews';
 import type { Patient } from '@/lib/types';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from './ui/command';
 
 interface PatientFormProps {
   onRegisterSuccess: (patient: Patient) => void;
+  allPatients: Patient[];
 }
 
-export function PatientForm({ onRegisterSuccess }: PatientFormProps) {
+export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [umrSearch, setUmrSearch] = useState("");
 
   const form = useForm<PatientFormData>({
     resolver: zodResolver(patientFormSchema),
     defaultValues: {
-      umrno: '',
+      umr_no: '',
       patientName: '',
       contactNumber: '',
       department: '',
       doctorName: '',
-      reviewStatus: 'new',
-      review: '',
     },
   });
+
+  const filteredPatients = umrSearch
+    ? allPatients
+        .filter(p => p.umrno.replace('UMR', '').includes(umrSearch))
+        .slice(0, 10)
+    : [];
+
+  const handlePatientSelect = (patient: Patient) => {
+    form.setValue('umr_no', patient.umrno.replace('UMR', ''));
+    form.setValue('patientName', patient.patientName);
+    form.setValue('contactNumber', patient.contactNumber);
+    form.setValue('department', patient.department);
+    form.setValue('doctorName', patient.doctorName);
+    setOpen(false);
+    setUmrSearch("");
+  };
 
   async function onSubmit(data: PatientFormData) {
     setIsSubmitting(true);
     try {
-      const validationResult = await validatePatientDetails(data);
-
-      if (!validationResult.isValid) {
-        toast({
-          variant: 'destructive',
-          title: 'Validation Failed',
-          description: validationResult.errors.join(' '),
-        });
-        // You could potentially map errors to fields here using form.setError
-        return;
-      }
+      const umrno = `UMR${data.umr_no}`;
+      const existingPatient = allPatients.find(p => p.umrno === umrno);
       
-      const storedPatientsRaw = localStorage.getItem('medi-register-patients');
-      const pastReviews = storedPatientsRaw ? (JSON.parse(storedPatientsRaw) as Patient[]).map(p => p.review) : [];
+      let patientId: string;
 
-      const reviewCategory = await categorizePatientReviews({
-        newReview: data.review,
-        pastReviews: pastReviews.slice(0, 5), // Use last 5 reviews
-      });
-
-      const newPatient: Patient = {
-        id: uuidv4(),
-        ...data,
-        reviewCategory: reviewCategory.category,
-        reviewReason: reviewCategory.reason,
-        registeredAt: new Date().toISOString(),
-      };
-
-      onRegisterSuccess(newPatient);
-      toast({
-        title: 'Registration Successful',
-        description: `${data.patientName} has been registered.`,
-      });
+      if (existingPatient) {
+        patientId = existingPatient.id;
+        toast({
+          title: 'Appointment Scheduled',
+          description: `Appointment scheduled for existing patient ${data.patientName}.`,
+        });
+      } else {
+        patientId = uuidv4();
+        const newPatient: Patient = {
+          id: patientId,
+          umrno: umrno,
+          patientName: data.patientName.toUpperCase(),
+          contactNumber: data.contactNumber,
+          department: data.department.toUpperCase(),
+          doctorName: data.doctorName.toUpperCase(),
+          registeredAt: new Date().toISOString(),
+        };
+        onRegisterSuccess(newPatient);
+        toast({
+          title: 'Registration & Appointment Successful',
+          description: `New patient ${data.patientName} has been registered and an appointment is scheduled.`,
+        });
+      }
       form.reset();
+      setUmrSearch("");
+
     } catch (error) {
       console.error('Submission failed:', error);
       toast({
@@ -110,8 +117,8 @@ export function PatientForm({ onRegisterSuccess }: PatientFormProps) {
   return (
     <Card className="max-w-3xl mx-auto shadow-lg">
       <CardHeader>
-        <CardTitle className="text-2xl font-headline">New Patient Registration</CardTitle>
-        <CardDescription>Fill in the details below to register a new patient review.</CardDescription>
+        <CardTitle className="text-2xl font-headline">New Appointment</CardTitle>
+        <CardDescription>Fill in the details below to schedule an appointment.</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -119,15 +126,51 @@ export function PatientForm({ onRegisterSuccess }: PatientFormProps) {
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <FormField
                 control={form.control}
-                name="umrno"
+                name="umr_no"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>UMR Number</FormLabel>
-                    <div className="relative">
-                      <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                      <FormControl>
-                        <Input placeholder="e.g., UMRNO12345" {...field} className="pl-10" />
-                      </FormControl>
+                    <div className="flex items-center">
+                       <span className="inline-flex items-center px-3 rounded-l-md border border-r-0 border-input bg-background text-sm text-muted-foreground">UMR</span>
+                        <Popover open={open} onOpenChange={setOpen}>
+                            <PopoverTrigger asChild>
+                                <FormControl>
+                                    <Input
+                                        {...field}
+                                        placeholder="12345"
+                                        className="rounded-l-none uppercase"
+                                        onChange={(e) => {
+                                            field.onChange(e);
+                                            setUmrSearch(e.target.value);
+                                            if (e.target.value) {
+                                                setOpen(true);
+                                            } else {
+                                                setOpen(false);
+                                            }
+                                        }}
+                                    />
+                                </FormControl>
+                            </PopoverTrigger>
+                             <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                                <Command>
+                                    <CommandInput placeholder="Search UMR number..." onValueChange={setUmrSearch} />
+                                    <CommandList>
+                                        <CommandEmpty>No patient found.</CommandEmpty>
+                                        <CommandGroup>
+                                            {filteredPatients.map((patient) => (
+                                                <CommandItem
+                                                    key={patient.id}
+                                                    value={patient.umrno}
+                                                    onSelect={() => handlePatientSelect(patient)}
+                                                >
+                                                    {patient.umrno} - {patient.patientName}
+                                                </CommandItem>
+                                            ))}
+                                        </CommandGroup>
+                                    </CommandList>
+                                </Command>
+                            </PopoverContent>
+                        </Popover>
                     </div>
                     <FormMessage />
                   </FormItem>
@@ -142,7 +185,7 @@ export function PatientForm({ onRegisterSuccess }: PatientFormProps) {
                      <div className="relative">
                        <User className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                        <FormControl>
-                        <Input placeholder="e.g., Ravi Kumar" {...field} className="pl-10" />
+                        <Input placeholder="e.g., RAVI KUMAR" {...field} className="pl-10 uppercase" />
                       </FormControl>
                     </div>
                     <FormMessage />
@@ -174,7 +217,7 @@ export function PatientForm({ onRegisterSuccess }: PatientFormProps) {
                      <div className="relative">
                       <Building className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                        <FormControl>
-                        <Input placeholder="e.g., Orthopedics" {...field} className="pl-10" />
+                        <Input placeholder="e.g., ORTHOPEDICS" {...field} className="pl-10 uppercase" />
                       </FormControl>
                     </div>
                     <FormMessage />
@@ -190,81 +233,30 @@ export function PatientForm({ onRegisterSuccess }: PatientFormProps) {
                      <div className="relative">
                       <Stethoscope className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                        <FormControl>
-                        <Input placeholder="e.g., Dr. Nirmal" {...field} className="pl-10" />
+                        <Input placeholder="e.g., DR. NIRMAL" {...field} className="pl-10 uppercase" />
                       </FormControl>
                     </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="reviewStatus"
-                render={({ field }) => (
-                  <FormItem className="space-y-3">
-                    <FormLabel>Review Status</FormLabel>
-                    <FormControl>
-                      <RadioGroup
-                        onValueChange={field.onChange}
-                        defaultValue={field.value}
-                        className="flex items-center space-x-4"
-                      >
-                        <FormItem className="flex items-center space-x-2 space-y-0">
-                          <FormControl>
-                            <RadioGroupItem value="new" />
-                          </FormControl>
-                          <FormLabel className="font-normal">New</FormLabel>
-                        </FormItem>
-                        <FormItem className="flex items-center space-x-2 space-y-0">
-                          <FormControl>
-                            <RadioGroupItem value="follow-up" />
-                          </FormControl>
-                          <FormLabel className="font-normal">Follow-up</FormLabel>
-                        </FormItem>
-                      </RadioGroup>
-                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             </div>
 
-            <FormField
-              control={form.control}
-              name="review"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Patient Review</FormLabel>
-                   <div className="relative">
-                      <MessageSquare className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
-                      <FormControl>
-                        <Textarea
-                          placeholder="Describe the patient's condition or feedback..."
-                          className="resize-y min-h-[100px] pl-10"
-                          {...field}
-                        />
-                      </FormControl>
-                    </div>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
             <div className="flex justify-end space-x-4 pt-4">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => form.reset()}
+                onClick={() => {form.reset(); setUmrSearch("");}}
                 disabled={isSubmitting}
               >
                 <Eraser className="mr-2 h-4 w-4" />
                 Clear
               </Button>
-              <Button type="submit" disabled={isSubmitting} className="w-32 bg-accent hover:bg-accent/90">
+              <Button type="submit" disabled={isSubmitting} className="w-48 bg-accent hover:bg-accent/90">
                 {isSubmitting ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
-                  'Register'
+                  'Register / Get Appointment'
                 )}
               </Button>
             </div>

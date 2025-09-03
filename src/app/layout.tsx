@@ -5,7 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
   title: 'MediRegister',
-  description: 'Patient Registration and Review System',
+  description: 'Patient Appointment System',
 };
 
 export default function RootLayout({
