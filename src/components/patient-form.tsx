@@ -10,7 +10,8 @@ import {
   Phone,
   Stethoscope,
   User,
-  Eraser
+  Eraser,
+  FileText,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -58,7 +59,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
 
   const filteredPatients = umrNoValue
     ? allPatients.filter(p => 
-        p.umrno.replace('UMR', '').toLowerCase().startsWith(umrNoValue.toLowerCase())
+        p.umrno.toLowerCase().includes(umrNoValue.toLowerCase())
       ).slice(0, 10)
     : [];
 
@@ -73,7 +74,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   const handlePatientSelect = (patient: Patient) => {
     setIsPatientSelected(true);
     form.reset({
-      umr_no: patient.umrno.replace('UMR', ''),
+      umr_no: patient.umrno,
       patientName: patient.patientName,
       contactNumber: patient.contactNumber,
       department: patient.department,
@@ -83,25 +84,6 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     setIsPopoverOpen(false);
   };
   
-  const handleUmrChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // This is where the error was. If a patient was previously selected,
-    // this would fire on every keystroke, resetting other fields and
-    // preventing the user from typing.
-    if (isPatientSelected) {
-        setIsPatientSelected(false);
-        // Resetting other fields should happen when the user *starts* typing a new UMR, not on every change.
-        // A better way is to handle the reset inside the input's onChange directly if needed,
-        // or just let the user clear the form manually.
-        // For now, let's just allow typing.
-        form.setValue('patientName', '');
-        form.setValue('contactNumber', '');
-        form.setValue('department', '');
-        form.setValue('doctorName', '');
-        form.setValue('appointmentType', 'NEW');
-    }
-    form.setValue('umr_no', e.target.value);
-  };
-
   const handleClear = () => {
     form.reset({
         umr_no: '', 
@@ -117,7 +99,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   async function onSubmit(data: PatientFormData) {
     setIsSubmitting(true);
     try {
-      const umrno = `UMR${data.umr_no}`;
+      const umrno = data.umr_no.startsWith('UMR') ? data.umr_no.toUpperCase() : `UMR${data.umr_no.toUpperCase()}`;
       
       const patientData = {
         patientName: data.patientName.toUpperCase(),
@@ -129,8 +111,8 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
       };
 
       const existingPatient = allPatients.find(p => p.umrno === umrno);
-
-      if (existingPatient && isPatientSelected) {
+      
+      if (existingPatient) {
          const updatedPatient: Patient = {
           ...existingPatient,
           ...patientData,
@@ -182,50 +164,43 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>UMR Number</FormLabel>
-                    <div className="flex items-center">
-                       <span className="inline-flex items-center px-3 rounded-l-md border border-r-0 border-input bg-background text-sm text-muted-foreground">UMR</span>
-                        <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                            <PopoverTrigger asChild>
+                    <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
+                        <PopoverTrigger asChild>
+                            <div className="relative">
+                                <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                                 <FormControl>
                                     <Input
-                                        placeholder="12345"
-                                        className="rounded-l-none uppercase"
+                                        placeholder="Enter UMR Number or type to search"
+                                        className="pl-10 uppercase"
                                         {...field}
                                         onChange={(e) => {
-                                          if (isPatientSelected) {
-                                            setIsPatientSelected(false);
-                                            form.setValue('patientName', '');
-                                            form.setValue('contactNumber', '');
-                                            form.setValue('department', '');
-                                            form.setValue('doctorName', '');
-                                            form.setValue('appointmentType', 'NEW');
-                                          }
+                                          setIsPatientSelected(false); // Reset selection on new input
                                           field.onChange(e);
                                         }}
                                         autoComplete="off"
                                     />
                                 </FormControl>
-                            </PopoverTrigger>
-                             <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                                <Command>
-                                    <CommandList>
-                                        <CommandEmpty>No patient found. Will register as new.</CommandEmpty>
-                                        <CommandGroup>
-                                            {filteredPatients.map((patient) => (
-                                                <CommandItem
-                                                    key={patient.id}
-                                                    value={patient.umrno}
-                                                    onSelect={() => handlePatientSelect(patient)}
-                                                >
-                                                    {patient.umrno} - {patient.patientName}
-                                                </CommandItem>
-                                            ))}
-                                        </CommandGroup>
-                                    </CommandList>
-                                </Command>
-                            </PopoverContent>
-                        </Popover>
-                    </div>
+                            </div>
+                        </PopoverTrigger>
+                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                            <Command>
+                                <CommandList>
+                                    <CommandEmpty>No patient found. Will register as new.</CommandEmpty>
+                                    <CommandGroup>
+                                        {filteredPatients.map((patient) => (
+                                            <CommandItem
+                                                key={patient.id}
+                                                value={patient.umrno}
+                                                onSelect={() => handlePatientSelect(patient)}
+                                            >
+                                                {patient.umrno} - {patient.patientName}
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                </CommandList>
+                            </Command>
+                        </PopoverContent>
+                    </Popover>
                     <FormMessage />
                   </FormItem>
                 )}
