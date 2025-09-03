@@ -28,11 +28,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { patientFormSchema, type PatientFormData } from '@/lib/schemas';
 import { useToast } from '@/hooks/use-toast';
 import type { Patient } from '@/lib/types';
-import { Popover, PopoverContent } from './ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from './ui/command';
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import React from 'react';
-import { cn } from '@/lib/utils';
 
 interface PatientFormProps {
   onRegisterSuccess: (patient: Patient) => void;
@@ -45,7 +44,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
   const [isPatientSelected, setIsPatientSelected] = useState(false);
-  const umrInputRef = useRef<HTMLInputElement>(null);
+  const umrInputContainerRef = useRef<HTMLDivElement>(null);
 
   const form = useForm<PatientFormData>({
     resolver: zodResolver(patientFormSchema),
@@ -170,44 +169,48 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>UMR Number</FormLabel>
-                    <div className="relative" ref={umrInputRef}>
-                      <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                      <FormControl>
-                        <Input
-                          placeholder="Enter UMR Number or type to search"
-                          className="pl-10 uppercase"
-                          {...field}
-                          onChange={(e) => {
-                            field.onChange(e);
-                            setIsPatientSelected(false);
-                          }}
-                          autoComplete="off"
-                        />
-                      </FormControl>
-                    </div>
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                        <PopoverContent 
-                            className="w-[--radix-popover-trigger-width] p-0"
+                        <PopoverTrigger asChild>
+                            <div className="relative" ref={umrInputContainerRef}>
+                                <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                                <FormControl>
+                                    <Input
+                                    placeholder="Enter UMR Number to search or register"
+                                    className="pl-10 uppercase"
+                                    {...field}
+                                    onChange={(e) => {
+                                        field.onChange(e);
+                                        setIsPatientSelected(false);
+                                    }}
+                                    autoComplete="off"
+                                    />
+                                </FormControl>
+                            </div>
+                        </PopoverTrigger>
+                        <PopoverContent
+                            className="p-0"
                             style={{
-                                width: umrInputRef.current ? `${umrInputRef.current.offsetWidth}px` : 'auto'
+                                width: umrInputContainerRef.current
+                                ? `${umrInputContainerRef.current.offsetWidth}px`
+                                : 'auto',
                             }}
-                            onOpenAutoFocus={(e) => e.preventDefault()} // Prevent stealing focus
+                            onOpenAutoFocus={(e) => e.preventDefault()}
                             align="start"
                         >
                             <Command>
                                 <CommandList>
-                                    <CommandEmpty>No patient found. Will register as new.</CommandEmpty>
-                                    <CommandGroup>
-                                        {filteredPatients.map((patient) => (
-                                            <CommandItem
-                                                key={patient.id}
-                                                value={patient.umrno}
-                                                onSelect={() => handlePatientSelect(patient)}
-                                            >
-                                                {patient.umrno} - {patient.patientName}
-                                            </CommandItem>
-                                        ))}
-                                    </CommandGroup>
+                                <CommandEmpty>No patient found. Will register as new.</CommandEmpty>
+                                <CommandGroup>
+                                    {filteredPatients.map((patient) => (
+                                    <CommandItem
+                                        key={patient.id}
+                                        value={patient.umrno}
+                                        onSelect={() => handlePatientSelect(patient)}
+                                    >
+                                        {patient.umrno} - {patient.patientName}
+                                    </CommandItem>
+                                    ))}
+                                </CommandGroup>
                                 </CommandList>
                             </Command>
                         </PopoverContent>
