@@ -45,6 +45,8 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
   const umrInputContainerRef = useRef<HTMLDivElement>(null);
+  const [searchValue, setSearchValue] = useState("");
+
 
   const form = useForm<PatientFormData>({
     resolver: zodResolver(patientFormSchema),
@@ -64,7 +66,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   useEffect(() => {
     if (appointmentType === 'REVIEW') {
       const selectedPatient = allPatients.find(p => p.umrno === umrValue);
-      if (!selectedPatient || (selectedPatient.patientName !== form.getValues('patientName'))) {
+      if (!selectedPatient || (selectedPatient.patientName.toUpperCase() !== form.getValues('patientName').toUpperCase())) {
          form.reset({
             umr_no: umrValue,
             patientName: '',
@@ -73,38 +75,43 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
             doctorName: '',
             appointmentType: 'NEW'
          });
+         setSearchValue(umrValue);
       }
     }
   }, [umrValue, appointmentType, allPatients, form]);
 
-  const handleUmrChange = (value: string) => {
+  const handleUmrSearchChange = (value: string) => {
     const upperValue = value.toUpperCase();
+    setSearchValue(upperValue);
     form.setValue('umr_no', upperValue, { shouldValidate: true });
     
     if (upperValue) {
       const results = allPatients.filter(p =>
-        p.umrno.toLowerCase().includes(upperValue.toLowerCase())
+        p.umrno.toUpperCase().includes(upperValue)
       ).slice(0, 10);
       setFilteredPatients(results);
       setIsPopoverOpen(results.length > 0);
     } else {
       setFilteredPatients([]);
       setIsPopoverOpen(false);
+      // Clear fields if search is cleared
       form.setValue('patientName', '');
       form.setValue('contactNumber', '');
       form.setValue('appointmentType', 'NEW');
     }
   };
 
+
   const handlePatientSelect = (patient: Patient) => {
     form.reset({
       umr_no: patient.umrno,
       patientName: patient.patientName,
       contactNumber: patient.contactNumber,
-      department: '', // Clear for new appointment
-      doctorName: '', // Clear for new appointment
+      department: '',
+      doctorName: '',
       appointmentType: 'REVIEW'
     });
+    setSearchValue(patient.umrno);
     setIsPopoverOpen(false);
   };
   
@@ -119,6 +126,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     });
     setFilteredPatients([]);
     setIsPopoverOpen(false);
+    setSearchValue("");
   };
 
   async function onSubmit(data: PatientFormData) {
@@ -135,7 +143,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
         registeredAt: new Date().toISOString(),
       };
 
-      const existingPatient = allPatients.find(p => p.umrno === umrno && p.patientName === data.patientName);
+      const existingPatient = allPatients.find(p => p.umrno === umrno && p.patientName.toUpperCase() === data.patientName.toUpperCase());
       
       if (existingPatient && data.appointmentType === 'REVIEW') {
          const updatedPatient: Patient = {
@@ -189,7 +197,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                <FormField
                 control={form.control}
                 name="umr_no"
-                render={({ field }) => (
+                render={() => (
                   <FormItem>
                     <FormLabel>UMR Number</FormLabel>
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
@@ -201,8 +209,12 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                                 <Input
                                   placeholder="Enter UMR Number to search or register"
                                   className="pl-10 uppercase"
-                                  {...field}
-                                  onChange={(e) => handleUmrChange(e.target.value)}
+                                  value={searchValue}
+                                  onChange={(e) => handleUmrSearchChange(e.target.value)}
+                                  onBlur={() => {
+                                      // ensure form value is up to date on blur
+                                      form.setValue('umr_no', searchValue, { shouldValidate: true });
+                                  }}
                                 />
                               </FormControl>
                           </div>
@@ -215,7 +227,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                         align="start"
                       >
                         <Command shouldFilter={false}>
-                          <CommandList>
+                           <CommandList>
                             <CommandEmpty>No patient found. Will register as new.</CommandEmpty>
                             <CommandGroup>
                               {filteredPatients.map((patient) => (
