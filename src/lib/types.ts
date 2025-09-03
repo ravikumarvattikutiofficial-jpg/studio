@@ -6,4 +6,5 @@ export type Patient = {
   department: string;
   doctorName: string;
   registeredAt: string;
+  appointmentType: 'NEW' | 'REVIEW';
 };

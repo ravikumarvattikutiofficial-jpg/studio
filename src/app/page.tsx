@@ -61,7 +61,18 @@ export default function Home() {
 
   const addPatient = useCallback((patient: Patient) => {
     setPatients(prevPatients => {
-      const newPatients = [patient, ...prevPatients];
+      const existingPatientIndex = prevPatients.findIndex(p => p.id === patient.id);
+      let newPatients;
+
+      if (existingPatientIndex !== -1) {
+        // Update existing patient for a new appointment
+        newPatients = [...prevPatients];
+        newPatients[existingPatientIndex] = patient;
+      } else {
+        // Add new patient
+        newPatients = [patient, ...prevPatients];
+      }
+      
       try {
         localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(newPatients));
       } catch (error) {

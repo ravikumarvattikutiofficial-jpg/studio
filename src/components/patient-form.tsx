@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -29,6 +30,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { Patient } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command';
+import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 
 interface PatientFormProps {
   onRegisterSuccess: (patient: Patient) => void;
@@ -49,6 +51,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
       contactNumber: '',
       department: '',
       doctorName: '',
+      appointmentType: 'NEW',
     },
   });
 
@@ -64,6 +67,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
     form.setValue('contactNumber', patient.contactNumber);
     form.setValue('department', patient.department);
     form.setValue('doctorName', patient.doctorName);
+    form.setValue('appointmentType', 'REVIEW');
     setOpen(false);
     setUmrSearch("");
   };
@@ -75,9 +79,24 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
       const existingPatient = allPatients.find(p => p.umrno === umrno);
       
       let patientId: string;
+      
+      const patientData = {
+        patientName: data.patientName.toUpperCase(),
+        contactNumber: data.contactNumber,
+        department: data.department.toUpperCase(),
+        doctorName: data.doctorName.toUpperCase(),
+        appointmentType: data.appointmentType,
+        registeredAt: new Date().toISOString(),
+      };
 
       if (existingPatient) {
         patientId = existingPatient.id;
+        const updatedPatient: Patient = {
+          ...existingPatient,
+          ...patientData,
+          id: patientId
+        };
+        onRegisterSuccess(updatedPatient);
         toast({
           title: 'Appointment Scheduled',
           description: `Appointment scheduled for existing patient ${data.patientName}.`,
@@ -87,11 +106,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
         const newPatient: Patient = {
           id: patientId,
           umrno: umrno,
-          patientName: data.patientName.toUpperCase(),
-          contactNumber: data.contactNumber,
-          department: data.department.toUpperCase(),
-          doctorName: data.doctorName.toUpperCase(),
-          registeredAt: new Date().toISOString(),
+          ...patientData,
         };
         onRegisterSuccess(newPatient);
         toast({
@@ -240,6 +255,36 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                   </FormItem>
                 )}
               />
+                <FormField
+                    control={form.control}
+                    name="appointmentType"
+                    render={({ field }) => (
+                        <FormItem className="space-y-3">
+                        <FormLabel>Appointment Type</FormLabel>
+                        <FormControl>
+                            <RadioGroup
+                            onValueChange={field.onChange}
+                            defaultValue={field.value}
+                            className="flex space-x-4"
+                            >
+                            <FormItem className="flex items-center space-x-2 space-y-0">
+                                <FormControl>
+                                <RadioGroupItem value="NEW" />
+                                </FormControl>
+                                <FormLabel className="font-normal">New</FormLabel>
+                            </FormItem>
+                            <FormItem className="flex items-center space-x-2 space-y-0">
+                                <FormControl>
+                                <RadioGroupItem value="REVIEW" />
+                                </FormControl>
+                                <FormLabel className="font-normal">Review</FormLabel>
+                            </FormItem>
+                            </RadioGroup>
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
             </div>
 
             <div className="flex justify-end space-x-4 pt-4">

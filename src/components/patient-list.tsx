@@ -2,9 +2,10 @@
 
 import type { Patient } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { User, Phone, Building, Stethoscope, FileText, Calendar, Clock } from 'lucide-react';
+import { User, Phone, Building, Stethoscope, FileText, Calendar, Clock, Contact } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
+import { Badge } from './ui/badge';
 
 interface PatientListProps {
   patients: Patient[];
@@ -51,6 +52,9 @@ export function PatientList({ patients }: PatientListProps) {
                     {patient.umrno}
                 </CardDescription>
               </div>
+              <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'}>
+                {patient.appointmentType}
+              </Badge>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 mb-4">
