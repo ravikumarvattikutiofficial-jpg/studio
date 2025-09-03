@@ -211,12 +211,12 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
   return (
     <Card className="max-w-3xl mx-auto shadow-lg">
       <CardHeader>
-        <div className="flex justify-between items-start">
+        <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
             <div>
                 <CardTitle className="text-2xl font-headline">New Appointment</CardTitle>
                 <CardDescription>Fill in the details below to schedule an appointment.</CardDescription>
             </div>
-            <div className="text-right flex-shrink-0 ml-4">
+            <div className="text-left sm:text-right flex-shrink-0">
                  <p className="text-sm font-medium text-muted-foreground">Today's Total</p>
                  <p className="text-lg font-bold">
                     <span className="text-primary">{newAppointmentsCount}</span> New | <span className="text-accent">{reviewAppointmentsCount}</span> Review
@@ -393,17 +393,18 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                 />
             </div>
 
-            <div className="flex justify-end space-x-4 pt-4">
+            <div className="flex flex-col sm:flex-row justify-end space-y-2 sm:space-y-0 sm:space-x-4 pt-4">
               <Button
                 type="button"
                 variant="outline"
                 onClick={handleClear}
                 disabled={isSubmitting}
+                className="w-full sm:w-auto"
               >
                 <Eraser className="mr-2 h-4 w-4" />
                 Clear
               </Button>
-              <Button type="submit" disabled={isSubmitting} className="w-48 bg-accent hover:bg-accent/90">
+              <Button type="submit" disabled={isSubmitting} className="w-full sm:w-48 bg-accent hover:bg-accent/90">
                 {isSubmitting ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
