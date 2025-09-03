@@ -35,6 +35,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (!isClient) {
     // Render only children on the server or during the initial client render
+    // to prevent hydration mismatch.
     return <>{children}</>;
   }
 
@@ -55,20 +56,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <SidebarMenuItem key={item.href}>
                 <Link href={item.disabled ? '#' : item.href} tabIndex={-1} aria-disabled={item.disabled}>
                   <SidebarMenuButton
-                    asChild
                     isActive={!item.disabled && pathname.startsWith(item.href)}
                     disabled={item.disabled}
                     className={item.disabled ? 'cursor-not-allowed opacity-50' : ''}
                   >
-                    <span>
-                      <item.icon />
-                      <span>{item.label}</span>
-                      {item.tag && (
-                        <span className="ml-auto text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
-                          {item.tag}
-                        </span>
-                      )}
-                    </span>
+                    <item.icon />
+                    <span>{item.label}</span>
+                    {item.tag && (
+                      <span className="ml-auto text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
+                        {item.tag}
+                      </span>
+                    )}
                   </SidebarMenuButton>
                 </Link>
               </SidebarMenuItem>
