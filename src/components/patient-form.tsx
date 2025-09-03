@@ -229,11 +229,6 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                               className="uppercase pl-0"
                               value={searchValue}
                               onChange={(e) => handleUmrSearchChange(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' && isPopoverOpen) {
-                                  e.preventDefault();
-                                }
-                              }}
                               onBlur={handleUmrBlur}
                             />
                           </FormControl>
@@ -245,7 +240,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
                         onOpenAutoFocus={(e) => e.preventDefault()}
                         align="start"
                       >
-                        <Command shouldFilter={false}>
+                        <Command>
                            <CommandList>
                             <CommandEmpty>No patient found. Will register as new.</CommandEmpty>
                             <CommandGroup>
