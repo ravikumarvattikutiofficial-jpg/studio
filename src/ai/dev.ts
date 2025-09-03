@@ -1,1 +1,5 @@
-// Flows will be imported for their side effects in this file.
+import { config } from 'dotenv';
+config();
+
+import '@/ai/flows/categorize-patient-reviews.ts';
+import '@/ai/flows/validate-patient-details.ts';
