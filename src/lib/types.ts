@@ -7,4 +7,5 @@ export type Patient = {
   doctorName: string;
   registeredAt: string;
   appointmentType: 'NEW' | 'REVIEW';
+  status: 'PENDING' | 'COMPLETED';
 };

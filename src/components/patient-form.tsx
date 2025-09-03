@@ -160,6 +160,7 @@ export function PatientForm({ onRegisterSuccess, allPatients }: PatientFormProps
         doctorName: data.doctorName.toUpperCase(),
         appointmentType: data.appointmentType,
         registeredAt: new Date().toISOString(),
+        status: 'PENDING' as const,
       };
 
       const existingPatient = allPatients.find(p => p.umrno === umrno && p.patientName.toUpperCase() === data.patientName.toUpperCase());

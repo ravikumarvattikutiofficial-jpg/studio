@@ -1,39 +1,82 @@
 
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Stethoscope, User, Clock, Loader2, CalendarOff } from "lucide-react";
+import { Stethoscope, Clock, Loader2, CalendarOff, CheckCircle2 } from "lucide-react";
 import type { Patient } from '@/lib/types';
 import { format, isToday } from 'date-fns';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
 
 const PATIENTS_STORAGE_KEY = 'medi-register-patients';
 
 export default function DoctorPage() {
-  const [todaysPatients, setTodaysPatients] = useState<Patient[]>([]);
+  const [allPatients, setAllPatients] = useState<Patient[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
 
-  useEffect(() => {
+  const loadPatients = useCallback(() => {
     try {
       const storedPatients = localStorage.getItem(PATIENTS_STORAGE_KEY);
       if (storedPatients) {
-        const allPatients: Patient[] = JSON.parse(storedPatients);
-        const filtered = allPatients.filter(p => isToday(new Date(p.registeredAt)));
-        // Sort by registration time, earliest first
-        filtered.sort((a, b) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime());
-        setTodaysPatients(filtered);
+        const parsedPatients: Patient[] = JSON.parse(storedPatients);
+        setAllPatients(parsedPatients);
       }
     } catch (error) {
       console.error("Failed to load patient data:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to load patient data from local storage.',
+      });
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [toast]);
+  
+  useEffect(() => {
+    loadPatients();
+  }, [loadPatients]);
+
+  const savePatients = useCallback((updatedPatients: Patient[]) => {
+    try {
+      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients));
+      setAllPatients(updatedPatients);
+    } catch (error) {
+      console.error("Failed to save patient data:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to save updated patient data.',
+      });
+    }
+  }, [toast]);
+
+  const handleMarkAsCompleted = (patientId: string) => {
+    const updatedPatients = allPatients.map(p => {
+        if (p.id === patientId) {
+            return { ...p, status: 'COMPLETED' as const };
+        }
+        return p;
+    });
+    savePatients(updatedPatients);
+    toast({
+        title: 'Success',
+        description: 'Appointment marked as completed.',
+    });
+  };
+
+  const todaysPatients = allPatients
+    .filter(p => isToday(new Date(p.registeredAt)))
+    .sort((a, b) => new Date(a.registeredAt).getTime() - new Date(b.registeredAt).getTime());
 
   const newAppointmentsCount = todaysPatients.filter(p => p.appointmentType === 'NEW').length;
   const reviewAppointmentsCount = todaysPatients.filter(p => p.appointmentType === 'REVIEW').length;
+  const completedAppointmentsCount = todaysPatients.filter(p => p.status === 'COMPLETED').length;
+  const totalAppointments = todaysPatients.length;
 
   return (
     <div className="space-y-8">
@@ -47,11 +90,23 @@ export default function DoctorPage() {
                     </CardTitle>
                     <CardDescription>A list of your patients scheduled for today, {format(new Date(), 'MMMM dd, yyyy')}.</CardDescription>
                 </div>
-                <div className="text-left sm:text-right flex-shrink-0 bg-secondary p-3 rounded-lg">
-                     <p className="text-sm font-medium text-muted-foreground">Total Appointments</p>
-                     <p className="text-lg font-bold">
-                        <span className="text-primary">{newAppointmentsCount}</span> New | <span className="text-accent">{reviewAppointmentsCount}</span> Review
-                    </p>
+                <div className="grid grid-cols-2 gap-4 text-center bg-secondary p-3 rounded-lg w-full sm:w-auto">
+                    <div>
+                        <p className="text-sm font-medium text-muted-foreground">Total</p>
+                        <p className="text-2xl font-bold">{totalAppointments}</p>
+                    </div>
+                     <div>
+                        <p className="text-sm font-medium text-muted-foreground">Completed</p>
+                        <p className="text-2xl font-bold text-primary">{completedAppointmentsCount}</p>
+                    </div>
+                     <div>
+                        <p className="text-sm font-medium text-muted-foreground">New</p>
+                        <p className="text-2xl font-bold text-accent">{newAppointmentsCount}</p>
+                    </div>
+                     <div>
+                        <p className="text-sm font-medium text-muted-foreground">Review</p>
+                        <p className="text-2xl font-bold">{reviewAppointmentsCount}</p>
+                    </div>
                 </div>
             </div>
         </CardHeader>
@@ -70,12 +125,13 @@ export default function DoctorPage() {
                             <TableHead>UMR No.</TableHead>
                             <TableHead>Patient Name</TableHead>
                             <TableHead>Appointment Type</TableHead>
-                            <TableHead>Consulting Doctor</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead className="text-center">Action</TableHead>
                         </TableRow>
                         </TableHeader>
                         <TableBody>
                         {todaysPatients.map((patient) => (
-                            <TableRow key={patient.id}>
+                            <TableRow key={patient.id} className={patient.status === 'COMPLETED' ? 'bg-secondary/50' : ''}>
                                 <TableCell className="font-medium flex items-center gap-2">
                                     <Clock className="w-4 h-4 text-muted-foreground" />
                                     {format(new Date(patient.registeredAt), 'p')}
@@ -87,7 +143,21 @@ export default function DoctorPage() {
                                         {patient.appointmentType}
                                     </Badge>
                                 </TableCell>
-                                <TableCell>{patient.doctorName}</TableCell>
+                                <TableCell>
+                                    <Badge variant={patient.status === 'COMPLETED' ? 'outline' : 'destructive'}>
+                                        {patient.status}
+                                    </Badge>
+                                </TableCell>
+                                <TableCell className="text-center">
+                                    {patient.status === 'PENDING' ? (
+                                        <Button size="sm" onClick={() => handleMarkAsCompleted(patient.id)}>
+                                            <CheckCircle2 className="mr-2 h-4 w-4" />
+                                            Complete
+                                        </Button>
+                                    ) : (
+                                        <span className="text-sm text-primary font-semibold">Completed</span>
+                                    )}
+                                </TableCell>
                             </TableRow>
                         ))}
                         </TableBody>
