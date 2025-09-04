@@ -61,7 +61,6 @@ export default function DoctorPage() {
             const todayStart = Timestamp.fromDate(startOfDay(new Date()));
             const todayEnd = Timestamp.fromDate(endOfDay(new Date()));
 
-            // Fetch all necessary data
             const deptQuery = query(collection(db, 'departments'), orderBy('name'));
             const doctorQuery = query(collection(db, 'doctors'), orderBy('name'));
             const patientQuery = query(
@@ -79,7 +78,6 @@ export default function DoctorPage() {
             const allPatients = patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
             const allDoctors = doctorSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Omit<Doctor, 'patients'>));
 
-            // Group patients by doctor
             const patientsByDoctor: Record<string, Patient[]> = {};
             allPatients.forEach(p => {
                 const doctorName = p.doctorName.toUpperCase();
@@ -89,7 +87,6 @@ export default function DoctorPage() {
                 patientsByDoctor[doctorName].push(p);
             });
 
-            // Structure data: Departments -> Doctors -> Patients
             const depts: Department[] = deptSnapshot.docs.map(deptDoc => {
                 const deptName = deptDoc.data().name.toUpperCase();
                 const doctorsInDept = allDoctors
@@ -100,7 +97,7 @@ export default function DoctorPage() {
                     }));
 
                 return { id: deptDoc.id, name: deptName, doctors: doctorsInDept };
-            }).filter(d => d.doctors.some(doc => doc.patients.length > 0)); // Only show depts with scheduled patients
+            }).filter(d => d.doctors.some(doc => doc.patients.length > 0));
 
             setDepartments(depts);
         } catch (error) {
@@ -198,21 +195,7 @@ export default function DoctorPage() {
             </div>
         );
     }
-
-    if (departments.length === 0) {
-       return (
-         <Card className="shadow-lg">
-           <CardHeader>
-             <CardTitle>Doctor's Rota</CardTitle>
-             <CardDescription>{currentDate}</CardDescription>
-           </CardHeader>
-           <CardContent className="text-center py-12">
-             <p className="text-muted-foreground">No patients scheduled for today.</p>
-           </CardContent>
-         </Card>
-       );
-    }
-
+    
     return (
         <div className="space-y-6">
             <Card className="shadow-lg">
@@ -225,148 +208,160 @@ export default function DoctorPage() {
                 </CardHeader>
             </Card>
 
-            <Tabs defaultValue={departments[0].id} className="w-full">
-                <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 h-auto">
+            {departments.length === 0 ? (
+                 <Card className="shadow-lg">
+                   <CardHeader>
+                     <CardTitle>Doctor's Rota</CardTitle>
+                     <CardDescription>{currentDate}</CardDescription>
+                   </CardHeader>
+                   <CardContent className="text-center py-12">
+                     <p className="text-muted-foreground">No patients scheduled for today.</p>
+                   </CardContent>
+                 </Card>
+            ) : (
+                <Tabs defaultValue={departments[0].id} className="w-full">
+                    <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 h-auto">
+                        {departments.map(dept => (
+                            <TabsTrigger key={dept.id} value={dept.id}>{dept.name}</TabsTrigger>
+                        ))}
+                    </TabsList>
                     {departments.map(dept => (
-                        <TabsTrigger key={dept.id} value={dept.id}>{dept.name}</TabsTrigger>
-                    ))}
-                </TabsList>
-                {departments.map(dept => (
-                    <TabsContent key={dept.id} value={dept.id}>
-                        <Accordion type="multiple" className="w-full space-y-4 pt-4">
-                            {dept.doctors.map(doctor => (
-                                <Card key={doctor.id}>
-                                <AccordionItem value={doctor.id}>
-                                    <AccordionTrigger className="p-4 hover:no-underline hover:bg-secondary/50 rounded-t-lg">
-                                        <div className="flex justify-between w-full items-center">
-                                            <p className="font-semibold text-primary">{doctor.name}</p>
-                                            <Badge>{doctor.patients.length} Patient{doctor.patients.length === 1 ? '' : 's'}</Badge>
-                                        </div>
-                                    </AccordionTrigger>
-                                    <AccordionContent className="p-4 border-t">
-                                        {doctor.patients.length > 0 ? doctor.patients.map(patient => (
-                                            <Accordion key={patient.id} type="single" collapsible onValueChange={(value) => {
-                                                if (value) initializeNotes(patient);
-                                                setActiveAccordionItem(value);
-                                            }}>
-                                                <Card className="mb-4 shadow-sm" >
-                                                <AccordionItem value={patient.id}>
-                                                    <AccordionTrigger className="p-3 hover:no-underline text-sm font-medium">
-                                                        <div className="flex items-center justify-between w-full">
-                                                            <div className="flex items-center gap-2">
-                                                              <User className="h-4 w-4 text-muted-foreground"/>
-                                                              <span>{patient.patientName} ({patient.umrno})</span>
-                                                              {patient.status === 'COMPLETED' && <CheckCircle2 className="h-4 w-4 text-green-600" />}
-                                                            </div>
-                                                             <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'}>{patient.appointmentType}</Badge>
-                                                        </div>
-                                                    </AccordionTrigger>
-                                                    <AccordionContent className="p-4 border-t bg-secondary/20">
-                                                        <div className="space-y-6">
-                                                            
-                                                            {/* Prescription */}
-                                                            <div className="space-y-2">
-                                                                <Label className="font-semibold flex items-center gap-2"><Upload className="h-4 w-4" /> Prescription</Label>
-                                                                <Textarea 
-                                                                    placeholder="Write prescription notes here..." 
-                                                                    value={patientNotes[patient.id]?.prescriptionNotes}
-                                                                    onChange={(e) => handleNoteChange(patient.id, 'prescriptionNotes', e.target.value)}
-                                                                />
-                                                                <Button variant="outline" size="sm"><Upload className="mr-2 h-4 w-4" /> Upload Document</Button>
-                                                            </div>
-
-                                                            {/* Lab Tests */}
-                                                            <div className="space-y-3">
-                                                                <Label className="font-semibold flex items-center gap-2"><FlaskConical className="h-4 w-4" /> Lab Tests</Label>
-                                                                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                                                                    {LAB_TESTS.map(test => (
-                                                                        <div key={test} className="flex items-center gap-2">
-                                                                            <Checkbox 
-                                                                                id={`${patient.id}-${test}`} 
-                                                                                checked={(patientNotes[patient.id]?.labTests || []).includes(test)}
-                                                                                onCheckedChange={(checked) => {
-                                                                                    const currentTests = patientNotes[patient.id]?.labTests || [];
-                                                                                    const newTests = checked ? [...currentTests, test] : currentTests.filter(t => t !== test);
-                                                                                    handleNoteChange(patient.id, 'labTests', newTests);
-                                                                                }}
-                                                                            />
-                                                                            <Label htmlFor={`${patient.id}-${test}`} className="text-sm font-normal">{test}</Label>
-                                                                        </div>
-                                                                    ))}
+                        <TabsContent key={dept.id} value={dept.id}>
+                            <Accordion type="multiple" className="w-full space-y-4 pt-4">
+                                {dept.doctors.map(doctor => (
+                                    <Card key={doctor.id}>
+                                    <AccordionItem value={doctor.id}>
+                                        <AccordionTrigger className="p-4 hover:no-underline hover:bg-secondary/50 rounded-t-lg">
+                                            <div className="flex justify-between w-full items-center">
+                                                <p className="font-semibold text-primary">{doctor.name}</p>
+                                                <Badge>{doctor.patients.length} Patient{doctor.patients.length === 1 ? '' : 's'}</Badge>
+                                            </div>
+                                        </AccordionTrigger>
+                                        <AccordionContent className="p-4 border-t">
+                                            {doctor.patients.length > 0 ? doctor.patients.map(patient => (
+                                                <Accordion key={patient.id} type="single" collapsible onValueChange={(value) => {
+                                                    if (value) initializeNotes(patient);
+                                                    setActiveAccordionItem(value);
+                                                }}>
+                                                    <Card className="mb-4 shadow-sm" >
+                                                    <AccordionItem value={patient.id}>
+                                                        <AccordionTrigger className="p-3 hover:no-underline text-sm font-medium">
+                                                            <div className="flex items-center justify-between w-full">
+                                                                <div className="flex items-center gap-2">
+                                                                <User className="h-4 w-4 text-muted-foreground"/>
+                                                                <span>{patient.patientName} ({patient.umrno})</span>
+                                                                {patient.status === 'COMPLETED' && <CheckCircle2 className="h-4 w-4 text-green-600" />}
                                                                 </div>
+                                                                <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'}>{patient.appointmentType}</Badge>
                                                             </div>
+                                                        </AccordionTrigger>
+                                                        <AccordionContent className="p-4 border-t bg-secondary/20">
+                                                            <div className="space-y-6">
+                                                                
+                                                                {/* Prescription */}
+                                                                <div className="space-y-2">
+                                                                    <Label className="font-semibold flex items-center gap-2"><Upload className="h-4 w-4" /> Prescription</Label>
+                                                                    <Textarea 
+                                                                        placeholder="Write prescription notes here..." 
+                                                                        value={patientNotes[patient.id]?.prescriptionNotes}
+                                                                        onChange={(e) => handleNoteChange(patient.id, 'prescriptionNotes', e.target.value)}
+                                                                    />
+                                                                    <Button variant="outline" size="sm"><Upload className="mr-2 h-4 w-4" /> Upload Document</Button>
+                                                                </div>
 
-                                                            {/* Radiology Tests */}
-                                                            <div className="space-y-3">
-                                                                <Label className="font-semibold flex items-center gap-2"><Atom className="h-4 w-4" /> Radiology</Label>
-                                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
-                                                                  {Object.entries(RADIOLOGY_TESTS).map(([testName, testKey]) => (
-                                                                    <div key={testKey} className="space-y-2 p-2 rounded-md border bg-background">
-                                                                        <Label className="font-medium text-sm">{testName}</Label>
-                                                                        <RadioGroup 
-                                                                            value={patientNotes[patient.id]?.radiologyTests?.[testKey]?.schedule || 'PLANNED'}
-                                                                            onValueChange={(val: 'IMMEDIATE' | 'PLANNED') => handleRadiologyScheduleChange(patient.id, testKey, val)} 
-                                                                            className="flex gap-4">
-                                                                            <div className="flex items-center space-x-2"><RadioGroupItem value="IMMEDIATE" id={`${patient.id}-${testKey}-imm`} /><Label htmlFor={`${patient.id}-${testKey}-imm`} className="font-normal text-xs">Immediate</Label></div>
-                                                                            <div className="flex items-center space-x-2"><RadioGroupItem value="PLANNED" id={`${patient.id}-${testKey}-pln`} /><Label htmlFor={`${patient.id}-${testKey}-pln`} className="font-normal text-xs">Planned</Label></div>
-                                                                        </RadioGroup>
-                                                                        {patientNotes[patient.id]?.radiologyTests?.[testKey]?.schedule !== 'IMMEDIATE' && (
-                                                                            <Popover>
-                                                                                <PopoverTrigger asChild>
-                                                                                    <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal h-8 text-xs", !patientNotes[patient.id]?.radiologyTests?.[testKey]?.date && "text-muted-foreground")}>
-                                                                                        <CalendarIcon className="mr-2 h-3 w-3" />
-                                                                                        {patientNotes[patient.id]?.radiologyTests?.[testKey]?.date ? format(patientNotes[patient.id]!.radiologyTests![testKey]!.date!.toDate(), "PPP") : <span>Pick a date</span>}
-                                                                                    </Button>
-                                                                                </PopoverTrigger>
-                                                                                <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={patientNotes[patient.id]?.radiologyTests?.[testKey]?.date?.toDate()} onSelect={(date) => handleRadiologyDateChange(patient.id, testKey, date)} initialFocus /></PopoverContent>
-                                                                            </Popover>
-                                                                        )}
+                                                                {/* Lab Tests */}
+                                                                <div className="space-y-3">
+                                                                    <Label className="font-semibold flex items-center gap-2"><FlaskConical className="h-4 w-4" /> Lab Tests</Label>
+                                                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                                                                        {LAB_TESTS.map(test => (
+                                                                            <div key={test} className="flex items-center gap-2">
+                                                                                <Checkbox 
+                                                                                    id={`${patient.id}-${test}`} 
+                                                                                    checked={(patientNotes[patient.id]?.labTests || []).includes(test)}
+                                                                                    onCheckedChange={(checked) => {
+                                                                                        const currentTests = patientNotes[patient.id]?.labTests || [];
+                                                                                        const newTests = checked ? [...currentTests, test] : currentTests.filter(t => t !== test);
+                                                                                        handleNoteChange(patient.id, 'labTests', newTests);
+                                                                                    }}
+                                                                                />
+                                                                                <Label htmlFor={`${patient.id}-${test}`} className="text-sm font-normal">{test}</Label>
+                                                                            </div>
+                                                                        ))}
                                                                     </div>
-                                                                  ))}
                                                                 </div>
-                                                            </div>
-                                                            
-                                                            {/* Admissions */}
-                                                            <div className="space-y-3">
-                                                                <Label className="font-semibold flex items-center gap-2"><BriefcaseMedical className="h-4 w-4" /> Admission</Label>
-                                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                                     { (['medicalAdmission', 'surgicalAdmission'] as const).map(type => (
-                                                                        <div key={type} className="space-y-2 p-2 rounded-md border bg-background">
-                                                                            <Label className="font-medium text-sm capitalize">{type.replace('Admission', ' Admission')}</Label>
-                                                                            <RadioGroup value={patientNotes[patient.id]?.[type]?.schedule || 'PLANNED'} onValueChange={(val: 'IMMEDIATE' | 'PLANNED') => handleAdmissionChange(patient.id, type, 'schedule', val)} className="flex gap-4">
-                                                                                <div className="flex items-center space-x-2"><RadioGroupItem value="IMMEDIATE" id={`${patient.id}-${type}-imm`} /><Label htmlFor={`${patient.id}-${type}-imm`} className="font-normal text-xs">Immediate</Label></div>
-                                                                                <div className="flex items-center space-x-2"><RadioGroupItem value="PLANNED" id={`${patient.id}-${type}-pln`} /><Label htmlFor={`${patient.id}-${type}-pln`} className="font-normal text-xs">Planned</Label></div>
+
+                                                                {/* Radiology Tests */}
+                                                                <div className="space-y-3">
+                                                                    <Label className="font-semibold flex items-center gap-2"><Atom className="h-4 w-4" /> Radiology</Label>
+                                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                                                                    {Object.entries(RADIOLOGY_TESTS).map(([testName, testKey]) => (
+                                                                        <div key={testKey} className="space-y-2 p-2 rounded-md border bg-background">
+                                                                            <Label className="font-medium text-sm">{testName}</Label>
+                                                                            <RadioGroup 
+                                                                                value={patientNotes[patient.id]?.radiologyTests?.[testKey]?.schedule || 'PLANNED'}
+                                                                                onValueChange={(val: 'IMMEDIATE' | 'PLANNED') => handleRadiologyScheduleChange(patient.id, testKey, val)} 
+                                                                                className="flex gap-4">
+                                                                                <div className="flex items-center space-x-2"><RadioGroupItem value="IMMEDIATE" id={`${patient.id}-${testKey}-imm`} /><Label htmlFor={`${patient.id}-${testKey}-imm`} className="font-normal text-xs">Immediate</Label></div>
+                                                                                <div className="flex items-center space-x-2"><RadioGroupItem value="PLANNED" id={`${patient.id}-${testKey}-pln`} /><Label htmlFor={`${patient.id}-${testKey}-pln`} className="font-normal text-xs">Planned</Label></div>
                                                                             </RadioGroup>
-                                                                            {patientNotes[patient.id]?.[type]?.schedule !== 'IMMEDIATE' && (
+                                                                            {patientNotes[patient.id]?.radiologyTests?.[testKey]?.schedule !== 'IMMEDIATE' && (
                                                                                 <Popover>
-                                                                                    <PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal h-8 text-xs", !patientNotes[patient.id]?.[type]?.date && "text-muted-foreground")}><CalendarIcon className="mr-2 h-3 w-3" />{patientNotes[patient.id]?.[type]?.date ? format(patientNotes[patient.id]![type]!.date!.toDate(), "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger>
-                                                                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={patientNotes[patient.id]?.[type]?.date?.toDate()} onSelect={(date) => handleAdmissionChange(patient.id, type, 'date', date)} initialFocus /></PopoverContent>
+                                                                                    <PopoverTrigger asChild>
+                                                                                        <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal h-8 text-xs", !patientNotes[patient.id]?.radiologyTests?.[testKey]?.date && "text-muted-foreground")}>
+                                                                                            <CalendarIcon className="mr-2 h-3 w-3" />
+                                                                                            {patientNotes[patient.id]?.radiologyTests?.[testKey]?.date ? format(patientNotes[patient.id]!.radiologyTests![testKey]!.date!.toDate(), "PPP") : <span>Pick a date</span>}
+                                                                                        </Button>
+                                                                                    </PopoverTrigger>
+                                                                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={patientNotes[patient.id]?.radiologyTests?.[testKey]?.date?.toDate()} onSelect={(date) => handleRadiologyDateChange(patient.id, testKey, date)} initialFocus /></PopoverContent>
                                                                                 </Popover>
                                                                             )}
                                                                         </div>
                                                                     ))}
+                                                                    </div>
+                                                                </div>
+                                                                
+                                                                {/* Admissions */}
+                                                                <div className="space-y-3">
+                                                                    <Label className="font-semibold flex items-center gap-2"><BriefcaseMedical className="h-4 w-4" /> Admission</Label>
+                                                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                                        { (['medicalAdmission', 'surgicalAdmission'] as const).map(type => (
+                                                                            <div key={type} className="space-y-2 p-2 rounded-md border bg-background">
+                                                                                <Label className="font-medium text-sm capitalize">{type.replace('Admission', ' Admission')}</Label>
+                                                                                <RadioGroup value={patientNotes[patient.id]?.[type]?.schedule || 'PLANNED'} onValueChange={(val: 'IMMEDIATE' | 'PLANNED') => handleAdmissionChange(patient.id, type, 'schedule', val)} className="flex gap-4">
+                                                                                    <div className="flex items-center space-x-2"><RadioGroupItem value="IMMEDIATE" id={`${patient.id}-${type}-imm`} /><Label htmlFor={`${patient.id}-${type}-imm`} className="font-normal text-xs">Immediate</Label></div>
+                                                                                    <div className="flex items-center space-x-2"><RadioGroupItem value="PLANNED" id={`${patient.id}-${type}-pln`} /><Label htmlFor={`${patient.id}-${type}-pln`} className="font-normal text-xs">Planned</Label></div>
+                                                                                </RadioGroup>
+                                                                                {patientNotes[patient.id]?.[type]?.schedule !== 'IMMEDIATE' && (
+                                                                                    <Popover>
+                                                                                        <PopoverTrigger asChild><Button variant={"outline"} className={cn("w-full justify-start text-left font-normal h-8 text-xs", !patientNotes[patient.id]?.[type]?.date && "text-muted-foreground")}><CalendarIcon className="mr-2 h-3 w-3" />{patientNotes[patient.id]?.[type]?.date ? format(patientNotes[patient.id]![type]!.date!.toDate(), "PPP") : <span>Pick a date</span>}</Button></PopoverTrigger>
+                                                                                        <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={patientNotes[patient.id]?.[type]?.date?.toDate()} onSelect={(date) => handleAdmissionChange(patient.id, type, 'date', date)} initialFocus /></PopoverContent>
+                                                                                    </Popover>
+                                                                                )}
+                                                                            </div>
+                                                                        ))}
+                                                                    </div>
+                                                                </div>
+
+                                                                <div className="flex justify-end">
+                                                                    <Button size="sm" onClick={() => handleSave(patient.id)}>
+                                                                        <CheckCircle2 className="mr-2 h-4 w-4" /> Save & Mark as Completed
+                                                                    </Button>
                                                                 </div>
                                                             </div>
-
-                                                            <div className="flex justify-end">
-                                                                <Button size="sm" onClick={() => handleSave(patient.id)}>
-                                                                    <CheckCircle2 className="mr-2 h-4 w-4" /> Save & Mark as Completed
-                                                                </Button>
-                                                            </div>
-                                                        </div>
-                                                    </AccordionContent>
-                                                </Card>
-                                                </AccordionItem>
-                                            </Accordion>
-                                        )) : <p className="text-sm text-center text-muted-foreground p-4">No patients for this doctor today.</p>}
-                                    </AccordionContent>
-                                </AccordionItem>
-                                </Card>
-                            ))}
-                        </Accordion>
-                    </TabsContent>
-                ))}
-            </Tabs>
+                                                        </AccordionContent>
+                                                    </AccordionItem>
+                                                    </Card>
+                                                </Accordion>
+                                            )) : <p className="text-sm text-center text-muted-foreground p-4">No patients for this doctor today.</p>}
+                                        </AccordionContent>
+                                    </AccordionItem>
+                                    </Card>
+                                ))}
+                            </Accordion>
+                        </TabsContent>
+                    ))}
+                </Tabs>
+            )}
         </div>
     );
 }
