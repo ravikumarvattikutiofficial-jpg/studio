@@ -101,7 +101,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
   useEffect(() => {
     if (watchedDepartment) {
         const filteredDoctors = doctors.filter(
-            (doc) => doc.department.toLowerCase() === watchedDepartment.toLowerCase()
+            (doc) => doc.department && doc.department.toLowerCase() === watchedDepartment.toLowerCase()
         );
         setAvailableDoctors(filteredDoctors);
     } else {
