@@ -109,7 +109,12 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
     const numericValue = value.replace(/\D/g, '');
     setSearchValue(numericValue);
     form.setValue('umr_no', numericValue, { shouldValidate: true });
-    searchPatients(numericValue);
+    if (numericValue) {
+        searchPatients(numericValue);
+    } else {
+        setFoundPatients([]);
+        setIsPopoverOpen(false);
+    }
   };
 
 
@@ -141,8 +146,46 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
     setSearchValue("");
   };
 
+  const fetchPatientByUmr = useCallback(async (umrSuffix: string) => {
+    if (!umrSuffix) return;
+
+    const fullUmr = UMR_PREFIX + umrSuffix;
+    const q = query(collection(db, "patients"), where("umrno", "==", fullUmr), limit(1));
+    
+    try {
+        const querySnapshot = await getDocs(q);
+        if (!querySnapshot.empty) {
+            const patientDoc = querySnapshot.docs[0];
+            const patientData = { id: patientDoc.id, ...patientDoc.data() } as Patient;
+            handlePatientSelect(patientData);
+            toast({
+                title: "Patient Found",
+                description: `Details for ${patientData.patientName} have been loaded.`,
+            });
+        }
+    } catch (error) {
+        console.error("Error fetching patient by UMR:", error);
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Failed to fetch patient details.",
+        });
+    }
+  }, [toast]);
+
+
   const handleUmrBlur = () => {
-    setTimeout(() => setIsPopoverOpen(false), 200);
+    // We use a timeout to allow click events on the popover to register
+    setTimeout(() => {
+        if (isPopoverOpen) {
+            setIsPopoverOpen(false);
+        }
+        // If there's a search value and the popover isn't open (or is about to close)
+        // and we are not selecting a patient, try to fetch exact match.
+        if (searchValue && !isPopoverOpen) {
+           fetchPatientByUmr(searchValue);
+        }
+    }, 200);
   };
 
   async function onSubmit(data: PatientFormData) {
@@ -161,8 +204,6 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
         umrno: umrno,
       };
       
-      // For both NEW and REVIEW, we just add a new document to represent the new appointment.
-      // This simplifies the data model. UMR number links patient history.
       await addDoc(collection(db, "patients"), patientData);
 
       toast({
