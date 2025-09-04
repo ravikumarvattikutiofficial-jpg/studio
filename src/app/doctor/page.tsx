@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera } from "lucide-react";
+import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors } from "lucide-react";
 import type { Patient } from '@/lib/types';
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,11 @@ import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { useCamera } from '@/hooks/use-camera';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
+
 
 interface Doctor {
     id: string;
@@ -32,8 +37,6 @@ interface Department {
     doctors: Doctor[];
 }
 
-const LAB_TESTS = ["CBC", "BMP", "CMP", "Lipid Panel", "TSH", "HbA1c"];
-const RADIOLOGY_TESTS = ["CT Scan", "MRI", "PET-CT", "Ultrasound"];
 
 export default function DoctorPage() {
     const [departments, setDepartments] = useState<Department[]>([]);
@@ -66,7 +69,7 @@ export default function DoctorPage() {
             const [deptSnapshot, doctorSnapshot, patientSnapshot] = await Promise.all([
                 getDocs(deptQuery),
                 getDocs(doctorQuery),
-                getDocs(patientQuery)
+                getDocs(patientSnapshot)
             ]);
             
             const allPatients = patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
@@ -115,6 +118,30 @@ export default function DoctorPage() {
             }
         }));
     };
+
+    const handlePlanChange = <K extends 'radiology' | 'medicalAdmission' | 'surgicalAdmission'>(
+        patientId: string,
+        field: K,
+        subField: 'status' | 'date',
+        value: 'IMMEDIATE' | 'PLANNED' | Date | undefined | null
+    ) => {
+        setPatientNotes(prev => {
+            const currentPlan = prev[patientId]?.[field] || { status: 'IMMEDIATE', date: null };
+            const updatedPlan = {
+                ...currentPlan,
+                [subField]: value,
+                // If status is changed to IMMEDIATE, clear the date
+                ...(subField === 'status' && value === 'IMMEDIATE' && { date: null })
+            };
+            return {
+                ...prev,
+                [patientId]: {
+                    ...prev[patientId],
+                    [field]: updatedPlan
+                }
+            };
+        });
+    };
     
     useEffect(() => {
         if (photo) {
@@ -122,9 +149,10 @@ export default function DoctorPage() {
             if (currentPatientId) {
                 handleNoteChange(currentPatientId, 'prescriptionImage', photo);
                 setIsCameraDialogOpen(false);
+                clearPhoto(); // Clear photo from hook after setting it
             }
         }
-    }, [photo]);
+    }, [photo, clearPhoto]);
 
     const handleSave = async (patientId: string) => {
         if (!patientNotes[patientId]) {
@@ -135,7 +163,7 @@ export default function DoctorPage() {
         const patientData = patientNotes[patientId];
         let newStatus: 'COMPLETED' | 'PENDING' = 'COMPLETED';
 
-        if ((patientData?.labTests?.length ?? 0) > 0 || (patientData?.radiologyTests?.length ?? 0) > 0) {
+        if (patientData?.labTests || patientData?.radiology?.status || patientData?.medicalAdmission?.status || patientData?.surgicalAdmission?.status ) {
             newStatus = 'PENDING';
         }
 
@@ -159,9 +187,11 @@ export default function DoctorPage() {
           ...prev,
           [patient.id]: {
             pharmacy: patient.pharmacy || false,
-            labTests: patient.labTests || [],
-            radiologyTests: patient.radiologyTests || [],
+            labTests: patient.labTests || false,
             prescriptionImage: patient.prescriptionImage || '',
+            radiology: patient.radiology || null,
+            medicalAdmission: patient.medicalAdmission || null,
+            surgicalAdmission: patient.surgicalAdmission || null,
           }
         }))
       }
@@ -194,6 +224,31 @@ export default function DoctorPage() {
         );
     }
     
+    if (departments.length === 0) {
+      return (
+         <div className="space-y-6">
+             <Card className="shadow-lg">
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-3 text-xl font-headline">
+                        <Stethoscope className="w-7 h-7 text-primary" />
+                        Doctor's Rota
+                    </CardTitle>
+                    {currentDate && <CardDescription className="text-xs">{currentDate}</CardDescription>}
+                </CardHeader>
+            </Card>
+            <Card className="shadow-lg">
+              <CardHeader>
+                <CardTitle>No Appointments</CardTitle>
+                <CardDescription>{currentDate}</CardDescription>
+              </CardHeader>
+              <CardContent className="text-center py-12">
+                <p className="text-muted-foreground">No patients scheduled for today.</p>
+              </CardContent>
+            </Card>
+        </div>
+      );
+    }
+    
     return (
         <div className="space-y-6">
             <Card className="shadow-lg">
@@ -206,166 +261,183 @@ export default function DoctorPage() {
                 </CardHeader>
             </Card>
 
-            {departments.length === 0 ? (
-                 <Card className="shadow-lg">
-                   <CardHeader>
-                     <CardTitle>No Appointments</CardTitle>
-                     <CardDescription>{currentDate}</CardDescription>
-                   </CardHeader>
-                   <CardContent className="text-center py-12">
-                     <p className="text-muted-foreground">No patients scheduled for today.</p>
-                   </CardContent>
-                 </Card>
-            ) : (
-                <Tabs defaultValue={departments[0].id} className="w-full">
-                    <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 h-auto">
-                        {departments.map(dept => (
-                            <TabsTrigger key={dept.id} value={dept.id}>{dept.name}</TabsTrigger>
-                        ))}
-                    </TabsList>
+            <Tabs defaultValue={departments[0].id} className="w-full">
+                <TabsList className="grid w-full grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 h-auto">
                     {departments.map(dept => (
-                        <TabsContent key={dept.id} value={dept.id}>
-                            <Accordion type="multiple" className="w-full space-y-4 pt-4">
-                                {dept.doctors.map(doctor => (
-                                    <Card key={doctor.id}>
-                                    <AccordionItem value={doctor.id}>
-                                        <AccordionTrigger className="p-4 hover:no-underline hover:bg-secondary/50 rounded-t-lg">
-                                            <div className="flex justify-between w-full items-center">
-                                                <p className="font-semibold text-primary">{doctor.name}</p>
-                                                <Badge>{doctor.patients.length} Patient{doctor.patients.length === 1 ? '' : 's'}</Badge>
-                                            </div>
-                                        </AccordionTrigger>
-                                        <AccordionContent className="p-4 border-t">
-                                            {doctor.patients.length > 0 ? doctor.patients.map(patient => (
-                                                <Accordion key={patient.id} type="single" collapsible onValueChange={(value) => {
-                                                    if (value) initializeNotes(patient);
-                                                }}>
-                                                    <Card className="mb-4 shadow-sm" >
-                                                    <AccordionItem value={patient.id}>
-                                                        <AccordionTrigger className="p-3 hover:no-underline text-sm font-medium">
-                                                            <div className="flex items-center justify-between w-full">
-                                                                <div className="flex items-center gap-2">
-                                                                    <User className="h-4 w-4 text-muted-foreground"/>
-                                                                    <span>{patient.patientName} ({patient.umrno})</span>
-                                                                    {patient.status === 'COMPLETED' && <Badge variant="secondary" className="bg-green-100 text-green-800">Completed</Badge>}
-                                                                    {patient.status === 'PENDING' && <Badge variant="destructive">Pending</Badge>}
-                                                                </div>
-                                                                <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'}>{patient.appointmentType}</Badge>
+                        <TabsTrigger key={dept.id} value={dept.id}>{dept.name}</TabsTrigger>
+                    ))}
+                </TabsList>
+                {departments.map(dept => (
+                    <TabsContent key={dept.id} value={dept.id}>
+                        <Accordion type="multiple" className="w-full space-y-4 pt-4">
+                            {dept.doctors.map(doctor => (
+                                <Card key={doctor.id}>
+                                <AccordionItem value={doctor.id}>
+                                    <AccordionTrigger className="p-4 hover:no-underline hover:bg-secondary/50 rounded-t-lg">
+                                        <div className="flex justify-between w-full items-center">
+                                            <p className="font-semibold text-primary">{doctor.name}</p>
+                                            <Badge>{doctor.patients.length} Patient{doctor.patients.length === 1 ? '' : 's'}</Badge>
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="p-4 border-t">
+                                        {doctor.patients.length > 0 ? doctor.patients.map(patient => (
+                                            <Accordion key={patient.id} type="single" collapsible onValueChange={(value) => {
+                                                if (value) initializeNotes(patient);
+                                            }}>
+                                                <Card className="mb-4 shadow-sm" >
+                                                <AccordionItem value={patient.id}>
+                                                    <AccordionTrigger className="p-3 hover:no-underline text-sm font-medium">
+                                                        <div className="flex items-center justify-between w-full">
+                                                            <div className="flex items-center gap-2">
+                                                                <User className="h-4 w-4 text-muted-foreground"/>
+                                                                <span>{patient.patientName} ({patient.umrno})</span>
+                                                                {patient.status === 'COMPLETED' && <Badge variant="secondary" className="bg-green-100 text-green-800">Completed</Badge>}
+                                                                {patient.status === 'PENDING' && <Badge variant="destructive">Pending</Badge>}
                                                             </div>
-                                                        </AccordionTrigger>
-                                                        <AccordionContent className="p-4 border-t bg-secondary/20">
-                                                            <div className="space-y-6">
-                                                                
-                                                                {/* Prescription */}
-                                                                <div className="space-y-3">
-                                                                    <Label className="font-semibold flex items-center gap-2"><Camera className="h-4 w-4" /> Prescription Upload</Label>
-                                                                    <div className="flex gap-2 items-center">
-                                                                         <Dialog open={isCameraDialogOpen} onOpenChange={setIsCameraDialogOpen}>
-                                                                            <Button variant="outline" size="sm" onClick={() => openCameraForPatient(patient.id)}><Camera className="mr-2 h-4 w-4"/> Open Camera</Button>
-                                                                        </Dialog>
-                                                                        <Button asChild variant="outline" size="sm">
-                                                                            <Label htmlFor={`file-upload-${patient.id}`}><Upload className="mr-2 h-4 w-4" /> Select File
-                                                                            <input id={`file-upload-${patient.id}`} type="file" accept="image/*" className="sr-only" onChange={(e) => handleFileSelect(e, patient.id)} />
-                                                                            </Label>
-                                                                        </Button>
-                                                                    </div>
-                                                                    {patientNotes[patient.id]?.prescriptionImage && (
-                                                                        <div className="mt-2 relative w-48 h-48 border rounded-md">
-                                                                            <Image src={patientNotes[patient.id]?.prescriptionImage as string} alt="Prescription Preview" layout="fill" objectFit="contain" />
-                                                                            <Button variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6" onClick={() => handleNoteChange(patient.id, 'prescriptionImage', '')}>X</Button>
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-
-                                                                {/* Pharmacy */}
-                                                                 <div className="space-y-3">
-                                                                    <Label className="font-semibold flex items-center gap-2"><Pill className="h-4 w-4" /> Pharmacy</Label>
-                                                                    <div className="flex items-center gap-2">
-                                                                        <Checkbox 
-                                                                            id={`${patient.id}-pharmacy`} 
-                                                                            checked={patientNotes[patient.id]?.pharmacy}
-                                                                            onCheckedChange={(checked) => handleNoteChange(patient.id, 'pharmacy', !!checked)}
-                                                                        />
-                                                                        <Label htmlFor={`${patient.id}-pharmacy`} className="text-sm font-normal">Issue from Pharmacy</Label>
-                                                                    </div>
-                                                                </div>
-
-
-                                                                {/* Lab Tests */}
-                                                                <div className="space-y-3">
-                                                                    <Label className="font-semibold flex items-center gap-2"><FlaskConical className="h-4 w-4" /> Lab Tests</Label>
-                                                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                                                                        {LAB_TESTS.map(test => (
-                                                                            <div key={test} className="flex items-center gap-2">
-                                                                                <Checkbox 
-                                                                                    id={`${patient.id}-${test}`} 
-                                                                                    checked={(patientNotes[patient.id]?.labTests || []).includes(test)}
-                                                                                    onCheckedChange={(checked) => {
-                                                                                        const currentTests = patientNotes[patient.id]?.labTests || [];
-                                                                                        const newTests = checked ? [...currentTests, test] : currentTests.filter(t => t !== test);
-                                                                                        handleNoteChange(patient.id, 'labTests', newTests);
-                                                                                    }}
-                                                                                />
-                                                                                <Label htmlFor={`${patient.id}-${test}`} className="text-sm font-normal">{test}</Label>
-                                                                            </div>
-                                                                        ))}
-                                                                    </div>
-                                                                </div>
-
-                                                                {/* Radiology Tests */}
-                                                                <div className="space-y-3">
-                                                                    <Label className="font-semibold flex items-center gap-2"><Atom className="h-4 w-4" /> Radiology</Label>
-                                                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                                                                        {RADIOLOGY_TESTS.map(test => (
-                                                                            <div key={test} className="flex items-center gap-2">
-                                                                                <Checkbox 
-                                                                                    id={`${patient.id}-${test}`} 
-                                                                                    checked={(patientNotes[patient.id]?.radiologyTests || []).includes(test)}
-                                                                                    onCheckedChange={(checked) => {
-                                                                                        const currentTests = patientNotes[patient.id]?.radiologyTests || [];
-                                                                                        const newTests = checked ? [...currentTests, test] : currentTests.filter(t => t !== test);
-                                                                                        handleNoteChange(patient.id, 'radiologyTests', newTests);
-                                                                                    }}
-                                                                                />
-                                                                                <Label htmlFor={`${patient.id}-${test}`} className="text-sm font-normal">{test}</Label>
-                                                                            </div>
-                                                                        ))}
-                                                                    </div>
-                                                                </div>
-
-                                                                <div className="flex justify-end">
-                                                                    <Button size="sm" onClick={() => handleSave(patient.id)}>
-                                                                        <CheckCircle2 className="mr-2 h-4 w-4" /> Save & Update Status
+                                                            <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'}>{patient.appointmentType}</Badge>
+                                                        </div>
+                                                    </AccordionTrigger>
+                                                    <AccordionContent className="p-4 border-t bg-secondary/20">
+                                                        <div className="space-y-6">
+                                                            
+                                                            {/* Prescription */}
+                                                            <div className="space-y-3">
+                                                                <Label className="font-semibold flex items-center gap-2"><Camera className="h-4 w-4" /> Prescription Upload</Label>
+                                                                <div className="flex gap-2 items-center">
+                                                                      <Dialog open={isCameraDialogOpen && document.body.dataset.activePatient === patient.id} onOpenChange={(open) => { if (!open) { setIsCameraDialogOpen(false); clearPhoto(); } else { setIsCameraDialogOpen(true); }}}>
+                                                                        <Button variant="outline" size="sm" onClick={() => openCameraForPatient(patient.id)}><Camera className="mr-2 h-4 w-4"/> Open Camera</Button>
+                                                                    </Dialog>
+                                                                    <Button asChild variant="outline" size="sm">
+                                                                        <Label htmlFor={`file-upload-${patient.id}`}><Upload className="mr-2 h-4 w-4" /> Select File
+                                                                        <input id={`file-upload-${patient.id}`} type="file" accept="image/*" className="sr-only" onChange={(e) => handleFileSelect(e, patient.id)} />
+                                                                        </Label>
                                                                     </Button>
                                                                 </div>
+                                                                {patientNotes[patient.id]?.prescriptionImage && (
+                                                                    <div className="mt-2 relative w-48 h-48 border rounded-md">
+                                                                        <Image src={patientNotes[patient.id]?.prescriptionImage as string} alt="Prescription Preview" layout="fill" objectFit="contain" />
+                                                                        <Button variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 z-10" onClick={() => handleNoteChange(patient.id, 'prescriptionImage', '')}>X</Button>
+                                                                    </div>
+                                                                )}
                                                             </div>
-                                                        </AccordionContent>
-                                                    </AccordionItem>
-                                                    </Card>
-                                                </Accordion>
-                                            )) : <p className="text-sm text-center text-muted-foreground p-4">No patients for this doctor today.</p>}
-                                        </AccordionContent>
-                                    </AccordionItem>
-                                    </Card>
-                                ))}
-                            </Accordion>
-                        </TabsContent>
-                    ))}
-                </Tabs>
-            )}
+
+                                                            {/* Pharmacy */}
+                                                            <div className="space-y-3">
+                                                                <Label className="font-semibold flex items-center gap-2"><Pill className="h-4 w-4" /> Pharmacy</Label>
+                                                                <div className="flex items-center gap-2">
+                                                                    <Checkbox 
+                                                                        id={`${patient.id}-pharmacy`} 
+                                                                        checked={patientNotes[patient.id]?.pharmacy}
+                                                                        onCheckedChange={(checked) => handleNoteChange(patient.id, 'pharmacy', !!checked)}
+                                                                    />
+                                                                    <Label htmlFor={`${patient.id}-pharmacy`} className="text-sm font-normal">Issue from Pharmacy</Label>
+                                                                </div>
+                                                            </div>
+
+                                                            {/* Lab Tests */}
+                                                            <div className="space-y-3">
+                                                                <Label className="font-semibold flex items-center gap-2"><FlaskConical className="h-4 w-4" /> Lab Tests</Label>
+                                                                <div className="flex items-center gap-2">
+                                                                    <Checkbox 
+                                                                        id={`${patient.id}-labTests`} 
+                                                                        checked={patientNotes[patient.id]?.labTests}
+                                                                        onCheckedChange={(checked) => handleNoteChange(patient.id, 'labTests', !!checked)}
+                                                                    />
+                                                                    <Label htmlFor={`${patient.id}-labTests`} className="text-sm font-normal">Requires Lab Tests</Label>
+                                                                </div>
+                                                            </div>
+
+                                                             {/* Plan Section */}
+                                                            {[
+                                                                { id: 'radiology', title: 'Radiology', icon: Atom, field: 'radiology' as const },
+                                                                { id: 'medicalAdmission', title: 'Medical Admission', icon: Hospital, field: 'medicalAdmission' as const },
+                                                                { id: 'surgicalAdmission', title: 'Surgical Admission', icon: Scissors, field: 'surgicalAdmission' as const },
+                                                            ].map(plan => (
+                                                                <div key={plan.id} className="space-y-3">
+                                                                    <Label className="font-semibold flex items-center gap-2"><plan.icon className="h-4 w-4" /> {plan.title}</Label>
+                                                                    <RadioGroup
+                                                                        value={patientNotes[patient.id]?.[plan.field]?.status || ''}
+                                                                        onValueChange={(value) => handlePlanChange(patient.id, plan.field, 'status', value as 'IMMEDIATE' | 'PLANNED')}
+                                                                        className="flex gap-4"
+                                                                    >
+                                                                        <div className="flex items-center space-x-2">
+                                                                            <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-${plan.id}-immediate`} />
+                                                                            <Label htmlFor={`${patient.id}-${plan.id}-immediate`}>Immediate</Label>
+                                                                        </div>
+                                                                        <div className="flex items-center space-x-2">
+                                                                            <RadioGroupItem value="PLANNED" id={`${patient.id}-${plan.id}-planned`} />
+                                                                            <Label htmlFor={`${patient.id}-${plan.id}-planned`}>Planned</Label>
+                                                                        </div>
+                                                                    </RadioGroup>
+                                                                    {patientNotes[patient.id]?.[plan.field]?.status === 'PLANNED' && (
+                                                                        <Popover>
+                                                                            <PopoverTrigger asChild>
+                                                                                <Button
+                                                                                    variant={"outline"}
+                                                                                    className={cn("w-[240px] pl-3 text-left font-normal", !patientNotes[patient.id]?.[plan.field]?.date && "text-muted-foreground")}
+                                                                                >
+                                                                                    {patientNotes[patient.id]?.[plan.field]?.date ? (
+                                                                                        format(new Date(patientNotes[patient.id]?.[plan.field]?.date as any), "PPP")
+                                                                                    ) : (
+                                                                                        <span>Pick a date</span>
+                                                                                    )}
+                                                                                    <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                                                                </Button>
+                                                                            </PopoverTrigger>
+                                                                            <PopoverContent className="w-auto p-0" align="start">
+                                                                                <Calendar
+                                                                                    mode="single"
+                                                                                    selected={patientNotes[patient.id]?.[plan.field]?.date ? new Date(patientNotes[patient.id]?.[plan.field]?.date as any) : undefined}
+                                                                                    onSelect={(date) => handlePlanChange(patient.id, plan.field, 'date', date)}
+                                                                                    disabled={(date) => date < new Date()}
+                                                                                    initialFocus
+                                                                                />
+                                                                            </PopoverContent>
+                                                                        </Popover>
+                                                                    )}
+                                                                </div>
+                                                            ))}
+
+
+                                                            <div className="flex justify-end">
+                                                                <Button size="sm" onClick={() => handleSave(patient.id)}>
+                                                                    <CheckCircle2 className="mr-2 h-4 w-4" /> Save & Update Status
+                                                                </Button>
+                                                            </div>
+                                                        </div>
+                                                    </AccordionContent>
+                                                </AccordionItem>
+                                                </Card>
+                                            </Accordion>
+                                        )) : <p className="text-sm text-center text-muted-foreground p-4">No patients for this doctor today.</p>}
+                                    </AccordionContent>
+                                </AccordionItem>
+                                </Card>
+                            ))}
+                        </Accordion>
+                    </TabsContent>
+                ))}
+            </Tabs>
 
             <Dialog open={isCameraDialogOpen} onOpenChange={setIsCameraDialogOpen}>
                 <DialogContent>
                     <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></DialogHeader>
-                    {hasCameraPermission ? (
+                    {hasCameraPermission === true && (
                         <>
-                            <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted />
+                            <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline/>
                             <DialogFooter>
                                 <Button onClick={takePhoto}>Take Photo</Button>
                             </DialogFooter>
                         </>
-                    ) : (
-                        <div className="text-red-500 text-center p-4">Camera permission is required to use this feature. Please enable it in your browser settings.</div>
+                    )}
+                     {hasCameraPermission === false && (
+                        <div className="text-red-500 text-center p-4">Camera permission is required. Please enable it in your browser settings and refresh the page.</div>
+                    )}
+                    {hasCameraPermission === null && (
+                        <div className="flex justify-center items-center p-4">
+                            <Loader2 className="h-6 w-6 animate-spin" />
+                            <span className="ml-2">Requesting camera access...</span>
+                        </div>
                     )}
                 </DialogContent>
             </Dialog>
@@ -373,5 +445,7 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
 
     

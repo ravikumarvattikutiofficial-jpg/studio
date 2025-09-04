@@ -1,6 +1,11 @@
 
 import { Timestamp } from 'firebase/firestore';
 
+type Plan = {
+  status: 'IMMEDIATE' | 'PLANNED';
+  date: Timestamp | string | null;
+};
+
 export type Patient = {
   id: string;
   umrno: string;
@@ -12,9 +17,13 @@ export type Patient = {
   appointmentType: 'NEW' | 'REVIEW';
   status: 'PENDING' | 'COMPLETED';
   
-  // New fields for doctor's notes
+  // Fields for doctor's notes
   prescriptionImage?: string; // Base64 encoded image
   pharmacy?: boolean;
-  labTests?: string[];
-  radiologyTests?: string[];
+  labTests?: boolean;
+  radiology?: Plan | null;
+  medicalAdmission?: Plan | null;
+  surgicalAdmission?: Plan | null;
 };
+
+    
