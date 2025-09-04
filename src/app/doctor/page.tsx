@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pharmacy, Camera } from "lucide-react";
+import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera } from "lucide-react";
 import type { Patient } from '@/lib/types';
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -279,7 +279,7 @@ export default function DoctorPage() {
 
                                                                 {/* Pharmacy */}
                                                                  <div className="space-y-3">
-                                                                    <Label className="font-semibold flex items-center gap-2"><Pharmacy className="h-4 w-4" /> Pharmacy</Label>
+                                                                    <Label className="font-semibold flex items-center gap-2"><Pill className="h-4 w-4" /> Pharmacy</Label>
                                                                     <div className="flex items-center gap-2">
                                                                         <Checkbox 
                                                                             id={`${patient.id}-pharmacy`} 
@@ -373,3 +373,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
