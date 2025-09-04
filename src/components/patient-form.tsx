@@ -44,6 +44,17 @@ interface PatientFormProps {
     patients: Patient[];
 }
 
+interface Department {
+  id: string; 
+  name: string;
+}
+interface Doctor {
+  id: string;
+  name: string;
+  deptId: string;
+}
+
+
 export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -59,9 +70,9 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
   
   const patientSelectedFromPopover = useRef(false);
 
-  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
-  const [doctors, setDoctors] = useState<{ id: string; name: string; deptId: string }[]>([]);
-  const [availableDoctors, setAvailableDoctors] = useState<{ id: string; name: string }[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [availableDoctors, setAvailableDoctors] = useState<Doctor[]>([]);
 
 
   const form = useForm<PatientFormData>({
@@ -83,7 +94,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
       setDepartments(depts);
 
       const doctorsSnapshot = await getDocs(query(collection(db, 'doctors'), orderBy('name')));
-      const allDocs = doctorsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as { id: string; name: string; deptId: string }));
+      const allDocs = doctorsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
       setDoctors(allDocs);
     } catch (error) {
       console.error("Failed to fetch departments or doctors:", error);
@@ -110,6 +121,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
     } else {
         setAvailableDoctors([]);
     }
+    // Reset doctor selection when department changes
     form.setValue('doctorName', '');
   }, [watchedDepartment, doctors, form]);
 
