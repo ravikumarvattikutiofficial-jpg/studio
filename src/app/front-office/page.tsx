@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Loader2, Search, XCircle } from 'lucide-react';
-import { collection, query, where, Timestamp, orderBy, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, Timestamp, orderBy, onSnapshot, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { PatientForm } from '@/components/patient-form';
 import { PatientList } from '@/components/patient-list';
@@ -13,6 +13,8 @@ import { Input } from '@/components/ui/input';
 import { DateRangePicker } from '@/components/date-range-picker';
 import type { DateRange } from 'react-day-picker';
 import { startOfDay, endOfDay } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
+
 
 const getTodaysDateRange = (): DateRange => {
     const todayStart = startOfDay(new Date());
@@ -27,6 +29,7 @@ export default function FrontOfficePage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [appliedDateRange, setAppliedDateRange] = useState<DateRange | undefined>(undefined);
+  const { toast } = useToast();
 
   useEffect(() => {
     const todaysRange = getTodaysDateRange();
@@ -34,43 +37,58 @@ export default function FrontOfficePage() {
     setAppliedDateRange(todaysRange);
   }, []);
 
-  useEffect(() => {
-    if (!appliedDateRange?.from) {
-      setIsLoading(false);
-      return;
+  const fetchPatients = useCallback(async (range: DateRange) => {
+    if (!range.from) {
+        setPatients([]);
+        setIsLoading(false);
+        return;
     }
     
     setIsLoading(true);
     
-    const startDate = Timestamp.fromDate(startOfDay(appliedDateRange.from));
-    const endDate = Timestamp.fromDate(endOfDay(appliedDateRange.to ?? appliedDateRange.from));
+    const startDate = Timestamp.fromDate(startOfDay(range.from));
+    const endDate = Timestamp.fromDate(endOfDay(range.to ?? range.from));
 
     const q = query(
       collection(db, "patients"),
       where("registeredAt", ">=", startDate),
-      where("registeredAt", "<=", endDate),
-      orderBy("registeredAt", "desc")
+      where("registeredAt", "<=", endDate)
     );
 
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const patientsData = querySnapshot.docs.map(doc => {
-        const data = doc.data();
-        return {
-          id: doc.id,
-          ...data,
-          registeredAt: (data.registeredAt as Timestamp).toDate().toISOString(),
-        } as Patient;
-      });
-      setPatients(patientsData);
-      setIsLoading(false);
-    }, (error) => {
-      console.error("Error fetching patients:", error);
-      setIsLoading(false);
-    });
+    try {
+        const querySnapshot = await getDocs(q);
+        const patientsData = querySnapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                ...data,
+                registeredAt: (data.registeredAt as Timestamp).toDate().toISOString(),
+            } as Patient;
+        });
+        
+        // Manually sort by date descending
+        patientsData.sort((a, b) => new Date(b.registeredAt as string).getTime() - new Date(a.registeredAt as string).getTime());
 
-    return () => unsubscribe();
+        setPatients(patientsData);
+    } catch (error) {
+        console.error("Error fetching patients:", error);
+        toast({
+            variant: "destructive",
+            title: "Query Error",
+            description: "Could not fetch patient data. You may need to create a Firestore index. Check the browser console for a link to create it.",
+        });
+    } finally {
+        setIsLoading(false);
+    }
+  }, [toast]);
 
-  }, [appliedDateRange]);
+
+  useEffect(() => {
+    if (appliedDateRange) {
+      fetchPatients(appliedDateRange);
+    }
+  }, [appliedDateRange, fetchPatients]);
+
 
   useEffect(() => {
     let newFilteredPatients = patients;
@@ -80,7 +98,7 @@ export default function FrontOfficePage() {
       newFilteredPatients = newFilteredPatients.filter(p =>
         p.patientName.toLowerCase().includes(lowercasedFilter) ||
         p.umrno.toLowerCase().includes(lowercasedFilter) ||
-        p.contactNumber.toLowerCase().includes(lowercasedFilter) ||
+        (p.contactNumber && p.contactNumber.toLowerCase().includes(lowercasedFilter)) ||
         p.department.toLowerCase().includes(lowercasedFilter) ||
         p.doctorName.toLowerCase().includes(lowercasedFilter)
       );
@@ -103,7 +121,7 @@ export default function FrontOfficePage() {
 
   return (
     <div className="flex flex-col space-y-8">
-      <PatientForm />
+      <PatientForm onRegistrationSuccess={() => fetchPatients(appliedDateRange!)} />
       <div id="patient-list">
         <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-center font-headline text-foreground mb-4 sm:mb-6">
           Registered Patients / Appointments

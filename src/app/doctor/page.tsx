@@ -21,6 +21,7 @@ export default function DoctorPage() {
   const { toast } = useToast();
 
   useEffect(() => {
+    // Set date on client-side to avoid hydration mismatch
     setCurrentDate(format(new Date(), 'MMMM dd, yyyy'));
   }, []);
 
@@ -29,11 +30,12 @@ export default function DoctorPage() {
     const todayStart = Timestamp.fromDate(startOfDay(new Date()));
     const todayEnd = Timestamp.fromDate(endOfDay(new Date()));
 
+    // This query is simple and should be fast. 
+    // It requires a single-field index on 'registeredAt' which Firestore creates automatically.
     const q = query(
         collection(db, "patients"), 
         where("registeredAt", ">=", todayStart),
-        where("registeredAt", "<=", todayEnd),
-        orderBy("registeredAt", "asc")
+        where("registeredAt", "<=", todayEnd)
     );
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
@@ -45,6 +47,10 @@ export default function DoctorPage() {
                 registeredAt: (data.registeredAt as Timestamp).toDate().toISOString(),
             } as Patient;
         });
+        
+        // Sort client-side after fetching
+        patientsData.sort((a, b) => new Date(a.registeredAt as string).getTime() - new Date(b.registeredAt as string).getTime());
+
         setTodaysPatients(patientsData);
         setIsLoading(false);
     }, (error) => {
@@ -52,7 +58,7 @@ export default function DoctorPage() {
         toast({
             variant: 'destructive',
             title: 'Error',
-            description: 'Failed to load patient data from the server.',
+            description: 'Failed to load patient data. Check your connection and Firestore rules.',
         });
         setIsLoading(false);
     });
@@ -101,7 +107,7 @@ export default function DoctorPage() {
                         <Stethoscope className="w-7 h-7 text-primary" />
                         Today's Rota
                     </CardTitle>
-                    <CardDescription className="text-xs">{currentDate}</CardDescription>
+                    {currentDate && <CardDescription className="text-xs">{currentDate}</CardDescription>}
                 </div>
                  <div className="grid grid-cols-2 gap-3 text-center bg-secondary p-3 rounded-lg">
                     <div className="flex flex-col items-center justify-center gap-1 border-r pr-2">

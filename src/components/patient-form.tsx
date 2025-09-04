@@ -38,7 +38,11 @@ import { db } from '@/lib/firebase';
 
 const UMR_PREFIX = 'UMRB';
 
-export function PatientForm() {
+interface PatientFormProps {
+    onRegistrationSuccess: () => void;
+}
+
+export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
@@ -72,7 +76,6 @@ export function PatientForm() {
     const fullSearchTerm = UMR_PREFIX + searchTerm;
     const patientsRef = collection(db, "patients");
     
-    // Using a range query to find UMR numbers that start with the search term
     const q = query(
         patientsRef,
         orderBy("umrno"),
@@ -105,7 +108,7 @@ export function PatientForm() {
   const handleUmrSearchChange = (value: string) => {
     const numericValue = value.replace(/\D/g, '');
     setSearchValue(numericValue);
-    form.setValue('umr_no', numericValue, { shouldValidate: false });
+    form.setValue('umr_no', numericValue, { shouldValidate: true });
     searchPatients(numericValue);
   };
 
@@ -139,7 +142,7 @@ export function PatientForm() {
   };
 
   const handleUmrBlur = () => {
-    setTimeout(() => setIsPopoverOpen(false), 150); // Delay to allow click on popover
+    setTimeout(() => setIsPopoverOpen(false), 200);
   };
 
   async function onSubmit(data: PatientFormData) {
@@ -158,30 +161,17 @@ export function PatientForm() {
         umrno: umrno,
       };
       
-      const patientsRef = collection(db, "patients");
-      const q = query(patientsRef, where("umrno", "==", umrno), limit(1));
-      const querySnapshot = await getDocs(q);
+      // For both NEW and REVIEW, we just add a new document to represent the new appointment.
+      // This simplifies the data model. UMR number links patient history.
+      await addDoc(collection(db, "patients"), patientData);
 
-      let patientDocId: string | null = null;
-      if (!querySnapshot.empty) {
-        patientDocId = querySnapshot.docs[0].id;
-      }
+      toast({
+        title: 'Appointment Scheduled',
+        description: `Appointment successfully scheduled for ${data.patientName}.`,
+      });
       
-      const docRef = patientDocId ? doc(db, "patients", patientDocId) : doc(patientsRef);
-      await setDoc(docRef, { ...patientData, id: docRef.id }, { merge: true });
-
-      if (data.appointmentType === 'REVIEW' && patientDocId) {
-         toast({
-          title: 'Appointment Scheduled',
-          description: `Appointment successfully scheduled for existing patient ${data.patientName}.`,
-        });
-      } else {
-        toast({
-          title: 'Registration & Appointment Successful',
-          description: `New patient ${data.patientName} has been registered and an appointment is scheduled.`,
-        });
-      }
       handleClear();
+      onRegistrationSuccess();
 
     } catch (error) {
       console.error('Submission failed:', error);
@@ -195,24 +185,11 @@ export function PatientForm() {
     }
   }
   
-  const newAppointmentsCount = 0;
-  const reviewAppointmentsCount = 0;
-
   return (
     <Card className="max-w-3xl mx-auto shadow-lg">
       <CardHeader>
-        <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
-            <div>
-                <CardTitle className="text-2xl font-headline">New Appointment</CardTitle>
-                <CardDescription>Fill in the details below to schedule an appointment.</CardDescription>
-            </div>
-            <div className="text-left sm:text-right flex-shrink-0">
-                 <p className="text-sm font-medium text-muted-foreground">Today's Total</p>
-                 <p className="text-lg font-bold">
-                    <span className="text-primary">{newAppointmentsCount}</span> New | <span className="text-accent">{reviewAppointmentsCount}</span> Review
-                </p>
-            </div>
-        </div>
+        <CardTitle className="text-2xl font-headline">New Appointment</CardTitle>
+        <CardDescription>Fill in the details below to schedule a new or review appointment.</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -221,7 +198,7 @@ export function PatientForm() {
                <FormField
                 control={form.control}
                 name="umr_no"
-                render={() => (
+                render={({ field }) => (
                   <FormItem>
                     <FormLabel>UMR Number</FormLabel>
                     <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
@@ -253,7 +230,11 @@ export function PatientForm() {
                                 <div className="p-2 text-sm text-center">Searching...</div>
                             ) : (
                                 <>
-                                    <CommandEmpty>No patient found. Will register as new.</CommandEmpty>
+                                    {foundPatients.length === 0 && searchValue ? (
+                                        <CommandEmpty>No patient found. Registering as new.</CommandEmpty>
+                                    ) : (
+                                       <CommandEmpty>Type a UMR number to search.</CommandEmpty>
+                                    )}
                                     <CommandGroup>
                                     {foundPatients.map((patient) => (
                                         <CommandItem
@@ -288,7 +269,7 @@ export function PatientForm() {
                           placeholder="e.g., RAVI KUMAR" 
                           {...field} 
                           className={cn("pl-10 uppercase", {
-                            'font-bold text-black bg-slate-100': appointmentType === 'REVIEW'
+                            'font-bold bg-gray-100': appointmentType === 'REVIEW'
                           })}
                           readOnly={appointmentType === 'REVIEW'}
                         />
@@ -311,7 +292,7 @@ export function PatientForm() {
                           placeholder="e.g., 9876543210" 
                           {...field} 
                           className={cn("pl-10", {
-                            'font-bold text-black bg-slate-100': appointmentType === 'REVIEW'
+                            'font-bold bg-gray-100': appointmentType === 'REVIEW'
                           })}
                           readOnly={appointmentType === 'REVIEW'}
                         />
@@ -378,7 +359,7 @@ export function PatientForm() {
                             </FormItem>
                             <FormItem className="flex items-center space-x-2 space-y-0">
                                 <FormControl>
-                                <RadioGroupItem value="REVIEW" />
+                                <RadioGroupItem value="REVIEW" disabled={!searchValue} />
                                 </FormControl>
                                 <FormLabel className="font-normal">Review</FormLabel>
                             </FormItem>
@@ -405,7 +386,7 @@ export function PatientForm() {
                 {isSubmitting ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
-                  'Register / Get Appointment'
+                  'Get Appointment'
                 )}
               </Button>
             </div>
