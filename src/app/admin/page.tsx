@@ -38,9 +38,20 @@ export default function AdminPage() {
       const deptSnapshot = await getDocs(deptQuery);
       setDepartments(deptSnapshot.docs.map(doc => ({ id: doc.id, name: doc.data().name })));
 
-      const doctorQuery = query(collection(db, 'doctors'), orderBy('department'), orderBy('name'));
-      const doctorSnapshot = await getDocs(doctorQuery);
-      setDoctors(doctorSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor)));
+      const doctorSnapshot = await getDocs(collection(db, 'doctors'));
+      const doctorData = doctorSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
+      
+      // Sort doctors on the client-side
+      doctorData.sort((a, b) => {
+        if (a.department < b.department) return -1;
+        if (a.department > b.department) return 1;
+        if (a.name < b.name) return -1;
+        if (a.name > b.name) return 1;
+        return 0;
+      });
+
+      setDoctors(doctorData);
+
     } catch (error) {
       console.error("Error fetching data:", error);
       toast({ variant: 'destructive', title: 'Error', description: 'Failed to fetch data from Firestore.' });
