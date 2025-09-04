@@ -22,6 +22,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import Papa from 'papaparse';
+import * as XLSX from 'xlsx';
 
 
 interface Department {
@@ -158,81 +159,116 @@ export default function AdminPage() {
     }
   };
 
+  const processAndUploadData = async (data: { Department?: string; DoctorName?: string }[]) => {
+    try {
+      if (!data.length || !data[0] || (!('Department' in data[0]) || !('DoctorName' in data[0]))) {
+          throw new Error("Invalid file format. It must contain 'Department' and 'DoctorName' columns.");
+      }
+
+      const batch = writeBatch(db);
+
+      const deptsSnapshot = await getDocs(collection(db, 'departments'));
+      deptsSnapshot.forEach(doc => batch.delete(doc.ref));
+      
+      const docsSnapshot = await getDocs(collection(db, 'doctors'));
+      docsSnapshot.forEach(doc => batch.delete(doc.ref));
+
+      const newDepartments = new Set<string>();
+      const newDoctors: { name: string, department: string }[] = [];
+
+      data.forEach(row => {
+          const dept = row.Department?.trim().toUpperCase();
+          const docName = row.DoctorName?.trim().toUpperCase();
+
+          if (dept) {
+              newDepartments.add(dept);
+              if (docName) {
+                  newDoctors.push({ name: docName, department: dept });
+              }
+          }
+      });
+      
+      if (newDepartments.size === 0) {
+          throw new Error("File does not contain any valid department data.");
+      }
+
+      newDepartments.forEach(deptName => {
+          const deptRef = doc(collection(db, 'departments'));
+          batch.set(deptRef, { name: deptName, name_lc: deptName.toLowerCase() });
+      });
+
+      newDoctors.forEach(doctor => {
+          const docRef = doc(collection(db, 'doctors'));
+          batch.set(docRef, { name: doctor.name, department: doctor.department });
+      });
+      
+      await batch.commit();
+
+      toast({ title: 'Success', description: 'Data replaced successfully.' });
+      fetchData();
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Upload Failed', description: error.message || 'Could not process or upload the data.' });
+    } finally {
+      setIsUploading(false);
+      setSelectedFile(null);
+      const fileInput = document.getElementById('file-upload') as HTMLInputElement;
+      if(fileInput) fileInput.value = "";
+    }
+  };
+
   const handleBulkUpload = async () => {
     if (!selectedFile) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Please select a CSV file to upload.' });
+        toast({ variant: 'destructive', title: 'Error', description: 'Please select a file to upload.' });
         return;
     }
     setIsUploading(true);
 
-    Papa.parse(selectedFile, {
-        header: true,
-        skipEmptyLines: true,
-        complete: async (results) => {
-            try {
-                const data = results.data as { Department?: string, DoctorName?: string }[];
-                if (!data.length || !results.meta.fields?.includes('Department') || !results.meta.fields?.includes('DoctorName')) {
-                    throw new Error("Invalid CSV format. It must contain 'Department' and 'DoctorName' columns.");
-                }
+    const reader = new FileReader();
+    const fileType = selectedFile.type;
+    const fileName = selectedFile.name;
 
-                const batch = writeBatch(db);
-
-                // Clear existing data
-                const deptsSnapshot = await getDocs(collection(db, 'departments'));
-                deptsSnapshot.forEach(doc => batch.delete(doc.ref));
-                
-                const docsSnapshot = await getDocs(collection(db, 'doctors'));
-                docsSnapshot.forEach(doc => batch.delete(doc.ref));
-
-                // Prepare new data
-                const newDepartments = new Set<string>();
-                const newDoctors: { name: string, department: string }[] = [];
-
-                data.forEach(row => {
-                    const dept = row.Department?.trim().toUpperCase();
-                    const docName = row.DoctorName?.trim().toUpperCase();
-
-                    if (dept) {
-                        newDepartments.add(dept);
-                        if (docName) {
-                            newDoctors.push({ name: docName, department: dept });
-                        }
-                    }
-                });
-                
-                if (newDepartments.size === 0) {
-                    throw new Error("CSV file does not contain any valid department data.");
-                }
-
-                newDepartments.forEach(deptName => {
-                    const deptRef = doc(collection(db, 'departments'));
-                    batch.set(deptRef, { name: deptName, name_lc: deptName.toLowerCase() });
-                });
-
-                newDoctors.forEach(doctor => {
-                    const docRef = doc(collection(db, 'doctors'));
-                    batch.set(docRef, { name: doctor.name, department: doctor.department });
-                });
-                
-                await batch.commit();
-
-                toast({ title: 'Success', description: 'Data replaced successfully.' });
-                fetchData();
-            } catch (error: any) {
-                toast({ variant: 'destructive', title: 'Upload Failed', description: error.message || 'Could not parse or upload the data.' });
-            } finally {
-                setIsUploading(false);
-                setSelectedFile(null);
-                 // Reset file input
-                const fileInput = document.getElementById('csv-upload') as HTMLInputElement;
-                if(fileInput) fileInput.value = "";
-            }
-        },
-        error: (error: any) => {
-            toast({ variant: 'destructive', title: 'Error', description: error.message || 'Failed to parse the file.' });
-            setIsUploading(false);
+    reader.onload = (event) => {
+        const fileContent = event.target?.result;
+        if (!fileContent) {
+          toast({ variant: 'destructive', title: 'Error', description: 'Could not read file content.' });
+          setIsUploading(false);
+          return;
         }
-    });
+
+        if (fileName.endsWith('.csv') || fileType === 'text/csv') {
+            Papa.parse(fileContent as string, {
+                header: true,
+                skipEmptyLines: true,
+                complete: (results) => {
+                    processAndUploadData(results.data as any);
+                },
+                error: (error: any) => {
+                    toast({ variant: 'destructive', title: 'Error', description: error.message || 'Failed to parse the CSV file.' });
+                    setIsUploading(false);
+                }
+            });
+        } else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+            try {
+                const workbook = XLSX.read(fileContent, { type: 'array' });
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+                const jsonData = XLSX.utils.sheet_to_json(worksheet);
+                processAndUploadData(jsonData as any);
+            } catch (error: any) {
+                toast({ variant: 'destructive', title: 'Error', description: error.message || 'Failed to parse the Excel file.' });
+                setIsUploading(false);
+            }
+        } else {
+             toast({ variant: 'destructive', title: 'Unsupported File', description: 'Please upload a CSV or XLSX file.' });
+             setIsUploading(false);
+        }
+    };
+    
+    if (fileName.endsWith('.csv') || fileType === 'text/csv') {
+      reader.readAsText(selectedFile);
+    } else {
+      reader.readAsArrayBuffer(selectedFile);
+    }
   };
 
 
@@ -245,14 +281,14 @@ export default function AdminPage() {
             <div>
               <CardTitle>Bulk Data Management</CardTitle>
               <CardDescription>
-                Upload a CSV file to replace all department and doctor data.
-                The file must have two columns: `Department` and `DoctorName`.
+                Upload a CSV or XLSX file to replace all department and doctor data.
+                The file must have two columns with headers: `Department` and `DoctorName`.
               </CardDescription>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileChange} />
+          <Input id="file-upload" type="file" accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel" onChange={handleFileChange} />
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button disabled={!selectedFile || isUploading}>
