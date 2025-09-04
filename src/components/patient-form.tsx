@@ -126,12 +126,10 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
     patientSelectedFromPopover.current = true; // Set flag
     const umrSuffix = patient.umrno.replace(UMR_PREFIX, '');
     form.reset({
+      ...form.getValues(), // Keep existing values like appointmentType
       umr_no: umrSuffix,
       patientName: patient.patientName,
       contactNumber: patient.contactNumber,
-      department: '', // Clear these for a new appointment
-      doctorName: '', // Clear these for a new appointment
-      appointmentType: 'REVIEW'
     });
     setSearchValue(umrSuffix);
     setIsPopoverOpen(false);
@@ -167,22 +165,19 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
             handlePatientSelect(patientData);
             toast({
                 title: "Patient Found",
-                description: `Details for ${patientData.patientName} have been loaded for a Review appointment.`,
+                description: `Details for ${patientData.patientName} have been loaded. Please verify and proceed.`,
             });
         } else {
             // This is a new patient, clear the details but keep the UMR number
              form.reset({
-                umr_no: umrSuffix,
+                ...form.getValues(), // Keep current values like umr_no and appointmentType
                 patientName: '',
                 contactNumber: '',
-                department: form.getValues('department'),
-                doctorName: form.getValues('doctorName'),
-                appointmentType: 'NEW'
             });
             toast({
                 variant: 'default',
                 title: "New Patient",
-                description: `No patient found with UMR No. ${fullUmr}. Please fill in details for a New appointment.`,
+                description: `No patient found with UMR No. ${fullUmr}. Please fill in details.`,
             });
         }
     } catch (error) {
@@ -193,7 +188,7 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
             description: "Failed to fetch patient details.",
         });
     }
-  }, [toast, form]);
+  }, [toast, form, handlePatientSelect]);
 
 
   const handleUmrBlur = () => {
@@ -328,10 +323,7 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
                         <Input 
                           placeholder="e.g., RAVI KUMAR" 
                           {...field} 
-                          className={cn("pl-10 uppercase", {
-                            'font-bold bg-gray-100': appointmentType === 'REVIEW'
-                          })}
-                          readOnly={appointmentType === 'REVIEW'}
+                          className="pl-10 uppercase"
                         />
                       </FormControl>
                     </div>
@@ -351,10 +343,7 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
                         <Input 
                           placeholder="e.g., 9876543210" 
                           {...field} 
-                          className={cn("pl-10", {
-                            'font-bold bg-gray-100': appointmentType === 'REVIEW'
-                          })}
-                          readOnly={appointmentType === 'REVIEW'}
+                          className="pl-10"
                         />
                       </FormControl>
                     </div>
@@ -419,7 +408,7 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
                             </FormItem>
                             <FormItem className="flex items-center space-x-2 space-y-0">
                                 <FormControl>
-                                <RadioGroupItem value="REVIEW" disabled={!searchValue} />
+                                <RadioGroupItem value="REVIEW" />
                                 </FormControl>
                                 <FormLabel className="font-normal">Review</FormLabel>
                             </FormItem>
@@ -456,3 +445,5 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
     </Card>
   );
 }
+
+    
