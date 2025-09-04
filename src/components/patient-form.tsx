@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -12,6 +12,8 @@ import {
   User,
   Eraser,
   FileText,
+  Check,
+  ChevronsUpDown,
 } from 'lucide-react';
 import React from 'react';
 import { collection, addDoc, getDocs, query, where, doc, setDoc, Timestamp, startAt, endAt, orderBy, limit } from 'firebase/firestore';
@@ -36,6 +38,7 @@ import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { cn } from '@/lib/utils';
 import { db } from '@/lib/firebase';
 import { Badge } from './ui/badge';
+import { departments, doctorsByDepartment } from '@/lib/data';
 
 const UMR_PREFIX = 'UMRB';
 
@@ -69,7 +72,18 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
     },
   });
   
-  const appointmentType = form.watch('appointmentType');
+  const watchedDepartment = form.watch('department');
+  const [availableDoctors, setAvailableDoctors] = useState<{ value: string; label: string; }[]>([]);
+
+  useEffect(() => {
+    if (watchedDepartment && doctorsByDepartment[watchedDepartment.toLowerCase()]) {
+        setAvailableDoctors(doctorsByDepartment[watchedDepartment.toLowerCase()]);
+    } else {
+        setAvailableDoctors([]);
+    }
+    // Reset doctor when department changes
+    form.setValue('doctorName', '');
+  }, [watchedDepartment, form]);
 
   const searchPatients = useCallback(async (searchTerm: string) => {
     if (!searchTerm) {
@@ -133,6 +147,8 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
       umr_no: umrSuffix,
       patientName: patient.patientName,
       contactNumber: patient.contactNumber,
+      department: patient.department,
+      doctorName: patient.doctorName,
     });
     setSearchValue(umrSuffix);
     setIsPopoverOpen(false);
@@ -157,6 +173,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
 
   const fetchPatientByUmr = useCallback(async (umrSuffix: string) => {
     if (!umrSuffix) return;
+    if (patientSelectedFromPopover.current) return;
 
     const fullUmr = UMR_PREFIX + umrSuffix;
     const q = query(collection(db, "patients"), where("umrno", "==", fullUmr), limit(1));
@@ -177,6 +194,8 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                 ...form.getValues(),
                 patientName: '',
                 contactNumber: '',
+                department: '',
+                doctorName: '',
             });
             toast({
                 variant: 'default',
@@ -196,13 +215,13 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
 
 
   const handleUmrBlur = () => {
+    if (!patientSelectedFromPopover.current && searchValue) {
+        fetchPatientByUmr(searchValue);
+    }
     // We use a short timeout to allow click events on the popover to register
     setTimeout(() => {
-        if (!patientSelectedFromPopover.current && searchValue) {
-            fetchPatientByUmr(searchValue);
-        }
         setIsPopoverOpen(false);
-    }, 150); // 150ms delay
+    }, 150);
   };
 
   async function onSubmit(data: PatientFormData) {
@@ -371,18 +390,60 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                   </FormItem>
                 )}
               />
-              <FormField
+               <FormField
                 control={form.control}
                 name="department"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="flex flex-col">
                     <FormLabel>Department</FormLabel>
-                     <div className="relative">
-                      <Building className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                       <FormControl>
-                        <Input placeholder="e.g., ORTHOPEDICS" {...field} className="pl-10 uppercase" />
-                      </FormControl>
-                    </div>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                        <FormControl>
+                            <Button
+                            variant="outline"
+                            role="combobox"
+                            className={cn(
+                                "w-full justify-between",
+                                !field.value && "text-muted-foreground"
+                            )}
+                            >
+                            {field.value
+                                ? departments.find(
+                                    (department) => department.label.toLowerCase() === field.value.toLowerCase()
+                                )?.label
+                                : "Select Department"}
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                        </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-full p-0">
+                        <Command>
+                            <CommandInput placeholder="Search department..." />
+                            <CommandEmpty>No department found.</CommandEmpty>
+                            <CommandList>
+                                <CommandGroup>
+                                    {departments.map((department) => (
+                                    <CommandItem
+                                        value={department.label}
+                                        key={department.value}
+                                        onSelect={() => {
+                                        form.setValue("department", department.label)
+                                        }}
+                                    >
+                                        <Check
+                                        className={cn(
+                                            "mr-2 h-4 w-4",
+                                            department.label === field.value ? "opacity-100" : "opacity-0"
+                                        )}
+                                        />
+                                        {department.label}
+                                    </CommandItem>
+                                    ))}
+                                </CommandGroup>
+                            </CommandList>
+                        </Command>
+                        </PopoverContent>
+                    </Popover>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -391,14 +452,57 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                 control={form.control}
                 name="doctorName"
                 render={({ field }) => (
-                  <FormItem>
+                  <FormItem className="flex flex-col">
                     <FormLabel>Doctor's Name</FormLabel>
-                     <div className="relative">
-                      <Stethoscope className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                       <FormControl>
-                        <Input placeholder="e.g., DR. NIRMAL" {...field} className="pl-10 uppercase" />
-                      </FormControl>
-                    </div>
+                     <Popover>
+                        <PopoverTrigger asChild>
+                        <FormControl>
+                            <Button
+                            variant="outline"
+                            role="combobox"
+                            disabled={!watchedDepartment}
+                            className={cn(
+                                "w-full justify-between",
+                                !field.value && "text-muted-foreground"
+                            )}
+                            >
+                            {field.value
+                                ? availableDoctors.find(
+                                    (doctor) => doctor.label.toLowerCase() === field.value.toLowerCase()
+                                )?.label
+                                : "Select Doctor"}
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                            </Button>
+                        </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-full p-0">
+                        <Command>
+                            <CommandInput placeholder="Search doctor..." />
+                            <CommandEmpty>No doctor found for this department.</CommandEmpty>
+                            <CommandList>
+                                <CommandGroup>
+                                    {availableDoctors.map((doctor) => (
+                                    <CommandItem
+                                        value={doctor.label}
+                                        key={doctor.value}
+                                        onSelect={() => {
+                                        form.setValue("doctorName", doctor.label)
+                                        }}
+                                    >
+                                        <Check
+                                        className={cn(
+                                            "mr-2 h-4 w-4",
+                                            doctor.label === field.value ? "opacity-100" : "opacity-0"
+                                        )}
+                                        />
+                                        {doctor.label}
+                                    </CommandItem>
+                                    ))}
+                                </CommandGroup>
+                            </CommandList>
+                        </Command>
+                        </PopoverContent>
+                    </Popover>
                     <FormMessage />
                   </FormItem>
                 )}
