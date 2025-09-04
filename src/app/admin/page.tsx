@@ -3,12 +3,12 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, where } from 'firebase/firestore';
+import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, writeBatch } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PlusCircle, Trash2, Building, UserPlus, Users } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, Building, UserPlus, Users, Upload } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import {
   AlertDialog,
@@ -20,7 +20,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+} from "@/components/ui/alert-dialog";
+import Papa from 'papaparse';
 
 
 interface Department {
@@ -31,7 +32,7 @@ interface Department {
 interface Doctor {
   id: string;
   name: string;
-  department: string; // Changed from deptId to department
+  department: string;
 }
 
 interface DepartmentWithDoctors extends Department {
@@ -158,57 +159,80 @@ export default function AdminPage() {
   };
 
   const handleBulkUpload = async () => {
-      if (!selectedFile) {
-          toast({ variant: 'destructive', title: 'Error', description: 'Please select a JSON file to upload.' });
-          return;
-      }
-      setIsUploading(true);
+    if (!selectedFile) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Please select a CSV file to upload.' });
+        return;
+    }
+    setIsUploading(true);
 
-      const reader = new FileReader();
-      reader.onload = async (e) => {
-          try {
-              const text = e.target?.result;
-              if (typeof text !== 'string') {
-                  throw new Error("File content is not readable.");
-              }
-              const data = JSON.parse(text);
+    Papa.parse(selectedFile, {
+        header: true,
+        skipEmptyLines: true,
+        complete: async (results) => {
+            try {
+                const data = results.data as { Department?: string, DoctorName?: string }[];
+                if (!data.length || !results.meta.fields?.includes('Department') || !results.meta.fields?.includes('DoctorName')) {
+                    throw new Error("Invalid CSV format. It must contain 'Department' and 'DoctorName' columns.");
+                }
 
-              if (!data.departments || !Array.isArray(data.departments) || !data.doctors || !Array.isArray(data.doctors)) {
-                  throw new Error("Invalid JSON format. It must contain 'departments' and 'doctors' arrays.");
-              }
+                const batch = writeBatch(db);
 
-              // Clear existing data
-              const deptsSnapshot = await getDocs(collection(db, 'departments'));
-              for (const deptDoc of deptsSnapshot.docs) {
-                  await deleteDoc(doc(db, 'departments', deptDoc.id));
-              }
-              const docsSnapshot = await getDocs(collection(db, 'doctors'));
-              for (const docDoc of docsSnapshot.docs) {
-                  await deleteDoc(doc(db, 'doctors', docDoc.id));
-              }
+                // Clear existing data
+                const deptsSnapshot = await getDocs(collection(db, 'departments'));
+                deptsSnapshot.forEach(doc => batch.delete(doc.ref));
+                
+                const docsSnapshot = await getDocs(collection(db, 'doctors'));
+                docsSnapshot.forEach(doc => batch.delete(doc.ref));
 
-              // Add new data
-              for (const deptName of data.departments) {
-                  await addDoc(collection(db, 'departments'), { name: deptName.toUpperCase(), name_lc: deptName.toLowerCase() });
-              }
-              for (const doctor of data.doctors) {
-                  await addDoc(collection(db, 'doctors'), { name: doctor.name.toUpperCase(), department: doctor.department.toUpperCase() });
-              }
-              
-              toast({ title: 'Success', description: 'Data replaced successfully.' });
-              fetchData();
-          } catch (error: any) {
-              toast({ variant: 'destructive', title: 'Upload Failed', description: error.message || 'Could not parse or upload the data.' });
-          } finally {
-              setIsUploading(false);
-              setSelectedFile(null);
-          }
-      };
-      reader.onerror = () => {
-          toast({ variant: 'destructive', title: 'Error', description: 'Failed to read the file.' });
-          setIsUploading(false);
-      }
-      reader.readAsText(selectedFile);
+                // Prepare new data
+                const newDepartments = new Set<string>();
+                const newDoctors: { name: string, department: string }[] = [];
+
+                data.forEach(row => {
+                    const dept = row.Department?.trim().toUpperCase();
+                    const docName = row.DoctorName?.trim().toUpperCase();
+
+                    if (dept) {
+                        newDepartments.add(dept);
+                        if (docName) {
+                            newDoctors.push({ name: docName, department: dept });
+                        }
+                    }
+                });
+                
+                if (newDepartments.size === 0) {
+                    throw new Error("CSV file does not contain any valid department data.");
+                }
+
+                newDepartments.forEach(deptName => {
+                    const deptRef = doc(collection(db, 'departments'));
+                    batch.set(deptRef, { name: deptName, name_lc: deptName.toLowerCase() });
+                });
+
+                newDoctors.forEach(doctor => {
+                    const docRef = doc(collection(db, 'doctors'));
+                    batch.set(docRef, { name: doctor.name, department: doctor.department });
+                });
+                
+                await batch.commit();
+
+                toast({ title: 'Success', description: 'Data replaced successfully.' });
+                fetchData();
+            } catch (error: any) {
+                toast({ variant: 'destructive', title: 'Upload Failed', description: error.message || 'Could not parse or upload the data.' });
+            } finally {
+                setIsUploading(false);
+                setSelectedFile(null);
+                 // Reset file input
+                const fileInput = document.getElementById('csv-upload') as HTMLInputElement;
+                if(fileInput) fileInput.value = "";
+            }
+        },
+        error: (error: any) => {
+            toast({ variant: 'destructive', title: 'Error', description: error.message || 'Failed to parse the file.' });
+            setIsUploading(false);
+        }
+    });
   };
 
 
@@ -252,7 +276,7 @@ export default function AdminPage() {
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
             ) : departments.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center p-4">No departments found. Add a department above to get started.</p>
+                <p className="text-sm text-muted-foreground text-center p-4">No departments found. Add a department or use the bulk upload tool.</p>
             ) : (
                 <Accordion type="single" collapsible className="w-full">
                     {departments.map((dept) => (
@@ -266,9 +290,25 @@ export default function AdminPage() {
                                         </span>
                                     </div>
                                 </AccordionTrigger>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 mr-2 text-destructive" onClick={() => handleDeleteDepartment(dept.id)}>
-                                    <Trash2 className="h-4 w-4" />
-                                </Button>
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="h-8 w-8 mr-2 text-destructive" disabled={dept.doctors.length > 0}>
+                                        <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                      <AlertDialogDescription>
+                                        This will permanently delete the department. This action cannot be undone.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                      <AlertDialogAction onClick={() => handleDeleteDepartment(dept.id)}>Continue</AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
                             </div>
                             <AccordionContent className="p-4 bg-secondary/30 rounded-b-md border-t">
                                 <div className="space-y-4">
@@ -289,9 +329,25 @@ export default function AdminPage() {
                                         {dept.doctors.length > 0 ? dept.doctors.map(doctor => (
                                             <div key={doctor.id} className="flex items-center justify-between p-2 rounded-md bg-background hover:shadow-sm">
                                                 <span className="font-medium text-sm">{doctor.name}</span>
-                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteDoctor(doctor.id)}>
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
+                                                <AlertDialog>
+                                                  <AlertDialogTrigger asChild>
+                                                     <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
+                                                        <Trash2 className="h-4 w-4" />
+                                                     </Button>
+                                                  </AlertDialogTrigger>
+                                                  <AlertDialogContent>
+                                                    <AlertDialogHeader>
+                                                      <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                      <AlertDialogDescription>
+                                                        This will permanently delete the doctor. This action cannot be undone.
+                                                      </AlertDialogDescription>
+                                                    </AlertDialogHeader>
+                                                    <AlertDialogFooter>
+                                                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                      <AlertDialogAction onClick={() => handleDeleteDoctor(doctor.id)}>Continue</AlertDialogAction>
+                                                    </AlertDialogFooter>
+                                                  </AlertDialogContent>
+                                                </AlertDialog>
                                             </div>
                                         )) : (
                                             <p className="text-sm text-muted-foreground text-center p-2">No doctors in this department yet.</p>
@@ -308,18 +364,23 @@ export default function AdminPage() {
 
       <Card className="shadow-lg">
         <CardHeader>
-          <CardTitle>Bulk Data Management</CardTitle>
-          <CardDescription>
-            Upload a JSON file to replace all department and doctor data.
-            The file must contain `departments` (an array of names) and `doctors` (an array of objects with `name` and `department`).
-          </CardDescription>
+          <div className="flex items-center gap-3">
+            <Upload className="w-6 h-6 text-primary" />
+            <div>
+              <CardTitle>Bulk Data Management</CardTitle>
+              <CardDescription>
+                Upload a CSV file to replace all department and doctor data.
+                The file must have two columns: `Department` and `DoctorName`.
+              </CardDescription>
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Input type="file" accept=".json" onChange={handleFileChange} />
+          <Input id="csv-upload" type="file" accept=".csv" onChange={handleFileChange} />
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button disabled={!selectedFile || isUploading}>
-                  {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4"/>}
                   Upload & Replace Data
                 </Button>
               </AlertDialogTrigger>
