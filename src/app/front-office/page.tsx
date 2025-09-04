@@ -121,9 +121,12 @@ export default function FrontOfficePage() {
 
   return (
     <div className="flex flex-col space-y-8">
-      <PatientForm onRegistrationSuccess={() => fetchPatients(appliedDateRange)} />
+      <PatientForm 
+        onRegistrationSuccess={() => fetchPatients(appliedDateRange)} 
+        patients={patients}
+      />
       <div id="patient-list">
-        <h2 className="text-xl sm:text-2d`xl font-bold tracking-tight text-center font-headline text-foreground mb-4 sm:mb-6">
+        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-center font-headline text-foreground mb-4 sm:mb-6">
           Registered Patients / Appointments
         </h2>
         <div className="max-w-4xl mx-auto p-4 mb-4 sm:mb-6 bg-card rounded-lg shadow-md">
@@ -164,5 +167,3 @@ export default function FrontOfficePage() {
     </div>
   );
 }
-
-    

@@ -35,14 +35,16 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { cn } from '@/lib/utils';
 import { db } from '@/lib/firebase';
+import { Badge } from './ui/badge';
 
 const UMR_PREFIX = 'UMRB';
 
 interface PatientFormProps {
     onRegistrationSuccess: () => void;
+    patients: Patient[];
 }
 
-export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
+export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
@@ -51,7 +53,6 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
   const [searchValue, setSearchValue] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   
-  // A flag to track if a patient was selected from the popover
   const patientSelectedFromPopover = useRef(false);
 
 
@@ -112,7 +113,7 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
     const numericValue = value.replace(/\D/g, '');
     setSearchValue(numericValue);
     form.setValue('umr_no', numericValue, { shouldValidate: true });
-    patientSelectedFromPopover.current = false; // Reset flag on new input
+    patientSelectedFromPopover.current = false; 
     if (numericValue) {
         searchPatients(numericValue);
     } else {
@@ -123,10 +124,10 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
 
 
   const handlePatientSelect = (patient: Patient) => {
-    patientSelectedFromPopover.current = true; // Set flag
+    patientSelectedFromPopover.current = true; 
     const umrSuffix = patient.umrno.replace(UMR_PREFIX, '');
     form.reset({
-      ...form.getValues(), // Keep existing values like appointmentType
+      ...form.getValues(),
       umr_no: umrSuffix,
       patientName: patient.patientName,
       contactNumber: patient.contactNumber,
@@ -168,16 +169,15 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
                 description: `Details for ${patientData.patientName} have been loaded. Please verify and proceed.`,
             });
         } else {
-            // This is a new patient, clear the details but keep the UMR number
-             form.reset({
-                ...form.getValues(), // Keep current values like umr_no and appointmentType
+            form.reset({
+                ...form.getValues(),
                 patientName: '',
                 contactNumber: '',
             });
             toast({
                 variant: 'default',
-                title: "New Patient",
-                description: `No patient found with UMR No. ${fullUmr}. Please fill in details.`,
+                title: "New Patient Registration",
+                description: `No patient found with UMR No. ${fullUmr}. Please fill in the details.`,
             });
         }
     } catch (error) {
@@ -188,13 +188,11 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
             description: "Failed to fetch patient details.",
         });
     }
-  }, [toast, form, handlePatientSelect]);
+  }, [toast, form]);
 
 
   const handleUmrBlur = () => {
-    // Use a short timeout to let popover selection happen first
     setTimeout(() => {
-        // If user did NOT select from popover and there is a value, fetch it
         if (!patientSelectedFromPopover.current && searchValue) {
             fetchPatientByUmr(searchValue);
         }
@@ -239,12 +237,23 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
       setIsSubmitting(false);
     }
   }
+
+  const newCount = patients.filter(p => p.appointmentType === 'NEW').length;
+  const reviewCount = patients.filter(p => p.appointmentType === 'REVIEW').length;
   
   return (
     <Card className="max-w-3xl mx-auto shadow-lg">
       <CardHeader>
-        <CardTitle className="text-2xl font-headline">New Appointment</CardTitle>
-        <CardDescription>Fill in the details below to schedule a new or review appointment.</CardDescription>
+        <div className="flex justify-between items-start">
+            <div>
+                <CardTitle className="text-2xl font-headline">New Appointment</CardTitle>
+                <CardDescription>Fill in the details below to schedule a new or review appointment.</CardDescription>
+            </div>
+            <div className="flex gap-2">
+                <Badge variant="default">New: {newCount}</Badge>
+                <Badge variant="secondary">Review: {reviewCount}</Badge>
+            </div>
+        </div>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -445,5 +454,3 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
     </Card>
   );
 }
-
-    
