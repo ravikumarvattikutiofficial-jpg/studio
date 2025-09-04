@@ -11,24 +11,10 @@ export type Patient = {
   registeredAt: Timestamp | string;
   appointmentType: 'NEW' | 'REVIEW';
   status: 'PENDING' | 'COMPLETED';
-  deptId?: string; // Match firestore data
   
   // New fields for doctor's notes
-  prescriptionNotes?: string;
+  prescriptionImage?: string; // Base64 encoded image
+  pharmacy?: boolean;
   labTests?: string[];
-  radiologyTests?: {
-    [key: string]: {
-      schedule: 'IMMEDIATE' | 'PLANNED';
-      date?: Timestamp;
-    } | undefined;
-  };
-  medicalAdmission?: {
-    schedule: 'IMMEDIATE' | 'PLANNED';
-    date?: Timestamp;
-  };
-  surgicalAdmission?: {
-    schedule: 'IMMEDIATE' | 'PLANNED';
-    date?: Timestamp;
-  };
+  radiologyTests?: string[];
 };
-
