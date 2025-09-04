@@ -52,6 +52,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
   const umrInputContainerRef = useRef<HTMLDivElement>(null);
   const [searchValue, setSearchValue] = useState("");
   const [isSearching, setIsSearching] = useState(false);
+  const [isPatientDataLoaded, setIsPatientDataLoaded] = useState(false);
   
   const patientSelectedFromPopover = useRef(false);
 
@@ -124,7 +125,8 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
 
 
   const handlePatientSelect = (patient: Patient) => {
-    patientSelectedFromPopover.current = true; 
+    patientSelectedFromPopover.current = true;
+    setIsPatientDataLoaded(true);
     const umrSuffix = patient.umrno.replace(UMR_PREFIX, '');
     form.reset({
       ...form.getValues(),
@@ -150,6 +152,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
     setIsPopoverOpen(false);
     setSearchValue("");
     patientSelectedFromPopover.current = false;
+    setIsPatientDataLoaded(false);
   };
 
   const fetchPatientByUmr = useCallback(async (umrSuffix: string) => {
@@ -169,6 +172,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                 description: `Details for ${patientData.patientName} have been loaded. Please verify and proceed.`,
             });
         } else {
+             setIsPatientDataLoaded(false);
             form.reset({
                 ...form.getValues(),
                 patientName: '',
@@ -192,12 +196,13 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
 
 
   const handleUmrBlur = () => {
+    // We use a short timeout to allow click events on the popover to register
     setTimeout(() => {
         if (!patientSelectedFromPopover.current && searchValue) {
             fetchPatientByUmr(searchValue);
         }
         setIsPopoverOpen(false);
-    }, 150);
+    }, 150); // 150ms delay
   };
 
   async function onSubmit(data: PatientFormData) {
@@ -332,7 +337,10 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                         <Input 
                           placeholder="e.g., RAVI KUMAR" 
                           {...field} 
-                          className="pl-10 uppercase"
+                          className={cn(
+                            "pl-10 uppercase",
+                            isPatientDataLoaded && "font-bold text-foreground"
+                          )}
                         />
                       </FormControl>
                     </div>
@@ -352,7 +360,10 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                         <Input 
                           placeholder="e.g., 9876543210" 
                           {...field} 
-                          className="pl-10"
+                          className={cn(
+                            "pl-10",
+                            isPatientDataLoaded && "font-bold text-foreground"
+                          )}
                         />
                       </FormControl>
                     </div>
@@ -401,9 +412,6 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                         <FormControl>
                             <RadioGroup
                             onValueChange={(value) => {
-                                if (field.value === 'REVIEW' && value === 'NEW') {
-                                    handleClear();
-                                }
                                 field.onChange(value);
                             }}
                             value={field.value}
