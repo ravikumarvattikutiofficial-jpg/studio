@@ -51,7 +51,7 @@ interface Department {
 interface Doctor {
   id: string;
   name: string;
-  deptId: string;
+  department: string;
 }
 
 
@@ -115,13 +115,12 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
   useEffect(() => {
     if (watchedDepartment) {
         const filteredDoctors = doctors.filter(
-            (doc) => doc.deptId && doc.deptId.toLowerCase() === watchedDepartment.toLowerCase()
+            (doc) => doc.department && doc.department.toLowerCase() === watchedDepartment.toLowerCase()
         );
         setAvailableDoctors(filteredDoctors);
     } else {
         setAvailableDoctors([]);
     }
-    // Reset doctor selection when department changes
     form.setValue('doctorName', '');
   }, [watchedDepartment, doctors, form]);
 

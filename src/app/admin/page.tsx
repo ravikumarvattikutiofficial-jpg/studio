@@ -10,6 +10,18 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, PlusCircle, Trash2, Building, UserPlus, Users } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
+
 
 interface Department {
   id: string;
@@ -19,7 +31,7 @@ interface Department {
 interface Doctor {
   id: string;
   name: string;
-  deptId: string;
+  department: string; // Changed from deptId to department
 }
 
 interface DepartmentWithDoctors extends Department {
@@ -32,24 +44,23 @@ export default function AdminPage() {
   const [departments, setDepartments] = useState<DepartmentWithDoctors[]>([]);
   const [newDepartment, setNewDepartment] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
   const { toast } = useToast();
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      // Fetch departments sorted by name
       const deptQuery = query(collection(db, 'departments'), orderBy('name'));
       const deptSnapshot = await getDocs(deptQuery);
       const depts = deptSnapshot.docs.map(doc => ({ id: doc.id, name: doc.data().name, doctors: [], newDoctorName: '' }));
 
-      // Fetch all doctors
       const doctorSnapshot = await getDocs(collection(db, 'doctors'));
       const allDoctors = doctorSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
       
-      // Group doctors by department
       depts.forEach(dept => {
           dept.doctors = allDoctors
-              .filter(doctor => doctor.deptId === dept.name)
+              .filter(doctor => doctor.department && doctor.department.toUpperCase() === dept.name.toUpperCase())
               .sort((a, b) => a.name.localeCompare(b.name));
       });
 
@@ -73,7 +84,7 @@ export default function AdminPage() {
       return;
     }
     try {
-      await addDoc(collection(db, 'departments'), { name: newDepartment.toUpperCase() });
+      await addDoc(collection(db, 'departments'), { name: newDepartment.toUpperCase(), name_lc: newDepartment.toLowerCase() });
       setNewDepartment('');
       toast({ title: 'Success', description: 'Department added successfully.' });
       fetchData();
@@ -109,9 +120,8 @@ export default function AdminPage() {
       return;
     }
     try {
-      await addDoc(collection(db, 'doctors'), { name: newDoctorName.toUpperCase(), deptId: departmentName });
+      await addDoc(collection(db, 'doctors'), { name: newDoctorName.toUpperCase(), department: departmentName });
       
-      // Reset the specific input field
       handleDoctorNameChange(department.id, '');
 
       toast({ title: 'Success', description: 'Doctor added successfully.' });
@@ -141,9 +151,69 @@ export default function AdminPage() {
       );
   };
 
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files) {
+        setSelectedFile(event.target.files[0]);
+    }
+  };
+
+  const handleBulkUpload = async () => {
+      if (!selectedFile) {
+          toast({ variant: 'destructive', title: 'Error', description: 'Please select a JSON file to upload.' });
+          return;
+      }
+      setIsUploading(true);
+
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+          try {
+              const text = e.target?.result;
+              if (typeof text !== 'string') {
+                  throw new Error("File content is not readable.");
+              }
+              const data = JSON.parse(text);
+
+              if (!data.departments || !Array.isArray(data.departments) || !data.doctors || !Array.isArray(data.doctors)) {
+                  throw new Error("Invalid JSON format. It must contain 'departments' and 'doctors' arrays.");
+              }
+
+              // Clear existing data
+              const deptsSnapshot = await getDocs(collection(db, 'departments'));
+              for (const deptDoc of deptsSnapshot.docs) {
+                  await deleteDoc(doc(db, 'departments', deptDoc.id));
+              }
+              const docsSnapshot = await getDocs(collection(db, 'doctors'));
+              for (const docDoc of docsSnapshot.docs) {
+                  await deleteDoc(doc(db, 'doctors', docDoc.id));
+              }
+
+              // Add new data
+              for (const deptName of data.departments) {
+                  await addDoc(collection(db, 'departments'), { name: deptName.toUpperCase(), name_lc: deptName.toLowerCase() });
+              }
+              for (const doctor of data.doctors) {
+                  await addDoc(collection(db, 'doctors'), { name: doctor.name.toUpperCase(), department: doctor.department.toUpperCase() });
+              }
+              
+              toast({ title: 'Success', description: 'Data replaced successfully.' });
+              fetchData();
+          } catch (error: any) {
+              toast({ variant: 'destructive', title: 'Upload Failed', description: error.message || 'Could not parse or upload the data.' });
+          } finally {
+              setIsUploading(false);
+              setSelectedFile(null);
+          }
+      };
+      reader.onerror = () => {
+          toast({ variant: 'destructive', title: 'Error', description: 'Failed to read the file.' });
+          setIsUploading(false);
+      }
+      reader.readAsText(selectedFile);
+  };
+
+
   return (
     <div className="space-y-8">
-      {/* Department Management Card */}
       <Card className="shadow-lg">
         <CardHeader>
           <div className="flex items-center gap-3">
@@ -166,7 +236,6 @@ export default function AdminPage() {
         </CardContent>
       </Card>
       
-      {/* Departments & Doctors Management Card */}
       <Card className="shadow-lg">
         <CardHeader>
            <div className="flex items-center gap-3">
@@ -203,7 +272,6 @@ export default function AdminPage() {
                             </div>
                             <AccordionContent className="p-4 bg-secondary/30 rounded-b-md border-t">
                                 <div className="space-y-4">
-                                     {/* Add Doctor Form */}
                                      <div className="space-y-2">
                                         <h4 className="text-sm font-semibold flex items-center gap-2"><UserPlus className="h-4 w-4"/> Add New Doctor</h4>
                                         <div className="flex gap-2">
@@ -217,7 +285,6 @@ export default function AdminPage() {
                                             </Button>
                                         </div>
                                      </div>
-                                     {/* Doctor List */}
                                      <div className="space-y-2">
                                         {dept.doctors.length > 0 ? dept.doctors.map(doctor => (
                                             <div key={doctor.id} className="flex items-center justify-between p-2 rounded-md bg-background hover:shadow-sm">
@@ -238,7 +305,39 @@ export default function AdminPage() {
             )}
         </CardContent>
       </Card>
+
+      <Card className="shadow-lg">
+        <CardHeader>
+          <CardTitle>Bulk Data Management</CardTitle>
+          <CardDescription>
+            Upload a JSON file to replace all department and doctor data.
+            The file must contain `departments` (an array of names) and `doctors` (an array of objects with `name` and `department`).
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Input type="file" accept=".json" onChange={handleFileChange} />
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button disabled={!selectedFile || isUploading}>
+                  {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  Upload & Replace Data
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This action is irreversible. It will permanently delete all current departments and doctors and replace them with the data from your file.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleBulkUpload}>Continue</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+        </CardContent>
+      </Card>
     </div>
   );
 }
-
