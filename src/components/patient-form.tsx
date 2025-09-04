@@ -60,7 +60,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
   const patientSelectedFromPopover = useRef(false);
 
   const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
-  const [doctors, setDoctors] = useState<{ id: string; name: string; department: string }[]>([]);
+  const [doctors, setDoctors] = useState<{ id: string; name: string; deptId: string }[]>([]);
   const [availableDoctors, setAvailableDoctors] = useState<{ id: string; name: string }[]>([]);
 
 
@@ -83,7 +83,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
       setDepartments(depts);
 
       const doctorsSnapshot = await getDocs(query(collection(db, 'doctors'), orderBy('name')));
-      const allDocs = doctorsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as { id: string; name: string; department: string }));
+      const allDocs = doctorsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as { id: string; name: string; deptId: string }));
       setDoctors(allDocs);
     } catch (error) {
       console.error("Failed to fetch departments or doctors:", error);
@@ -104,7 +104,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
   useEffect(() => {
     if (watchedDepartment) {
         const filteredDoctors = doctors.filter(
-            (doc) => doc.department && doc.department.toLowerCase() === watchedDepartment.toLowerCase()
+            (doc) => doc.deptId && doc.deptId.toLowerCase() === watchedDepartment.toLowerCase()
         );
         setAvailableDoctors(filteredDoctors);
     } else {

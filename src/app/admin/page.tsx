@@ -19,7 +19,7 @@ interface Department {
 interface Doctor {
   id: string;
   name: string;
-  department: string;
+  deptId: string;
 }
 
 interface DepartmentWithDoctors extends Department {
@@ -49,7 +49,7 @@ export default function AdminPage() {
       // Group doctors by department
       depts.forEach(dept => {
           dept.doctors = allDoctors
-              .filter(doctor => doctor.department === dept.name)
+              .filter(doctor => doctor.deptId === dept.name)
               .sort((a, b) => a.name.localeCompare(b.name));
       });
 
@@ -109,7 +109,7 @@ export default function AdminPage() {
       return;
     }
     try {
-      await addDoc(collection(db, 'doctors'), { name: newDoctorName.toUpperCase(), department: departmentName });
+      await addDoc(collection(db, 'doctors'), { name: newDoctorName.toUpperCase(), deptId: departmentName });
       
       // Reset the specific input field
       handleDoctorNameChange(department.id, '');
