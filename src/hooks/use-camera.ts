@@ -12,7 +12,12 @@ export function useCamera() {
     const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
 
     const getCameraPermission = useCallback(async () => {
-        if (stream) return;
+        if (stream) {
+            // If stream exists, it might be from a previous session, just re-assign it.
+             if (videoRef.current) videoRef.current.srcObject = stream;
+            return;
+        }
+
         try {
             const mediaStream = await navigator.mediaDevices.getUserMedia({ video: true });
             setStream(mediaStream);
@@ -36,11 +41,6 @@ export function useCamera() {
         if (stream && videoRef.current) {
             videoRef.current.srcObject = stream;
         }
-        return () => {
-            if (stream) {
-                stream.getTracks().forEach(track => track.stop());
-            }
-        };
     }, [stream]);
     
     const takePhoto = useCallback(() => {
@@ -63,5 +63,17 @@ export function useCamera() {
         setPhoto(null);
     };
 
-    return { videoRef, takePhoto, photo, clearPhoto, hasCameraPermission };
+    const stopStream = useCallback(() => {
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            setStream(null);
+            if (videoRef.current) {
+                videoRef.current.srcObject = null;
+            }
+        }
+    }, [stream]);
+
+    return { videoRef, takePhoto, photo, clearPhoto, hasCameraPermission, stopStream };
 }
+
+    

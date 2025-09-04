@@ -46,7 +46,7 @@ export default function DoctorPage() {
     const [isCameraDialogOpen, setIsCameraDialogOpen] = useState(false);
     
     const { toast } = useToast();
-    const { videoRef, takePhoto, photo, clearPhoto, hasCameraPermission } = useCamera();
+    const { videoRef, takePhoto, photo, clearPhoto, hasCameraPermission, stopStream } = useCamera();
 
     useEffect(() => {
         setCurrentDate(format(new Date(), 'MMMM dd, yyyy'));
@@ -90,7 +90,7 @@ export default function DoctorPage() {
                     .filter(d => d.department.toUpperCase() === deptName)
                     .map(d => ({
                         ...d,
-                        patients: (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.patientName))
+                        patients: (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.name))
                     }));
 
                 return { id: deptDoc.id, name: deptName, doctors: doctorsInDept };
@@ -215,6 +215,15 @@ export default function DoctorPage() {
         }
     };
 
+    const handleCameraDialogChange = (open: boolean) => {
+        setIsCameraDialogOpen(open);
+        if (!open) {
+            stopStream();
+            clearPhoto();
+        }
+    }
+
+
     if (isLoading) {
         return (
             <div className="flex flex-col items-center justify-center gap-4 py-16 text-muted-foreground">
@@ -304,7 +313,7 @@ export default function DoctorPage() {
                                                             <div className="space-y-3">
                                                                 <Label className="font-semibold flex items-center gap-2"><Camera className="h-4 w-4" /> Prescription Upload</Label>
                                                                 <div className="flex gap-2 items-center">
-                                                                      <Dialog open={isCameraDialogOpen && document.body.dataset.activePatient === patient.id} onOpenChange={(open) => { if (!open) { setIsCameraDialogOpen(false); clearPhoto(); } else { setIsCameraDialogOpen(true); }}}>
+                                                                      <Dialog open={isCameraDialogOpen && document.body.dataset.activePatient === patient.id} onOpenChange={handleCameraDialogChange}>
                                                                         <Button variant="outline" size="sm" onClick={() => openCameraForPatient(patient.id)}><Camera className="mr-2 h-4 w-4"/> Open Camera</Button>
                                                                     </Dialog>
                                                                     <Button asChild variant="outline" size="sm">
@@ -419,7 +428,7 @@ export default function DoctorPage() {
                 ))}
             </Tabs>
 
-            <Dialog open={isCameraDialogOpen} onOpenChange={setIsCameraDialogOpen}>
+            <Dialog open={isCameraDialogOpen} onOpenChange={handleCameraDialogChange}>
                 <DialogContent>
                     <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></DialogHeader>
                     {hasCameraPermission === true && (
@@ -445,6 +454,8 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
 
     
 
