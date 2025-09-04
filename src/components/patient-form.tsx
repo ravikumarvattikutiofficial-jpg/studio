@@ -130,6 +130,7 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
     });
     setSearchValue(umrSuffix);
     setIsPopoverOpen(false);
+    setFoundPatients([]);
   };
   
   const handleClear = () => {
@@ -162,6 +163,12 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
                 title: "Patient Found",
                 description: `Details for ${patientData.patientName} have been loaded.`,
             });
+        } else {
+            toast({
+                variant: 'destructive',
+                title: "Patient Not Found",
+                description: `No patient found with UMR No. ${fullUmr}`,
+            });
         }
     } catch (error) {
         console.error("Error fetching patient by UMR:", error);
@@ -175,16 +182,18 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
 
 
   const handleUmrBlur = () => {
-    // We use a timeout to allow click events on the popover to register
+    // This timeout gives the popover's onSelect a chance to fire before the blur event closes it.
     setTimeout(() => {
-        if (isPopoverOpen) {
-            setIsPopoverOpen(false);
+        // We only want to auto-fetch if the user is NOT selecting from the popover.
+        // If the popover is still open, it means the user hasn't clicked an item.
+        if (!isPopoverOpen) {
+            // Check if there is a value and if it hasn't been auto-filled already
+            // We check this by seeing if the appointment type is still 'NEW'
+            if (searchValue && form.getValues('appointmentType') === 'NEW') {
+                fetchPatientByUmr(searchValue);
+            }
         }
-        // If there's a search value and the popover isn't open (or is about to close)
-        // and we are not selecting a patient, try to fetch exact match.
-        if (searchValue && !isPopoverOpen) {
-           fetchPatientByUmr(searchValue);
-        }
+        setIsPopoverOpen(false);
     }, 200);
   };
 
