@@ -69,7 +69,7 @@ export default function DoctorPage() {
             const [deptSnapshot, doctorSnapshot, patientSnapshot] = await Promise.all([
                 getDocs(deptQuery),
                 getDocs(doctorQuery),
-                getDocs(patientSnapshot)
+                getDocs(patientQuery)
             ]);
             
             const allPatients = patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
@@ -445,6 +445,8 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
 
     
 
