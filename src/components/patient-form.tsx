@@ -5,10 +5,8 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Building,
   Loader2,
   Phone,
-  Stethoscope,
   User,
   Eraser,
   FileText,
@@ -38,7 +36,6 @@ import { RadioGroup, RadioGroupItem } from './ui/radio-group';
 import { cn } from '@/lib/utils';
 import { db } from '@/lib/firebase';
 import { Badge } from './ui/badge';
-import { departments, doctorsByDepartment } from '@/lib/data';
 
 const UMR_PREFIX = 'UMRB';
 
@@ -59,6 +56,10 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
   
   const patientSelectedFromPopover = useRef(false);
 
+  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
+  const [doctors, setDoctors] = useState<{ id: string; name: string; department: string }[]>([]);
+  const [availableDoctors, setAvailableDoctors] = useState<{ id: string; name: string }[]>([]);
+
 
   const form = useForm<PatientFormData>({
     resolver: zodResolver(patientFormSchema),
@@ -71,19 +72,43 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
       appointmentType: 'NEW',
     },
   });
-  
-  const watchedDepartment = form.watch('department');
-  const [availableDoctors, setAvailableDoctors] = useState<{ value: string; label: string; }[]>([]);
+
+  const fetchDepartmentsAndDoctors = useCallback(async () => {
+    try {
+      const deptSnapshot = await getDocs(query(collection(db, 'departments'), orderBy('name')));
+      const depts = deptSnapshot.docs.map(doc => ({ id: doc.id, name: doc.data().name }));
+      setDepartments(depts);
+
+      const doctorsSnapshot = await getDocs(query(collection(db, 'doctors'), orderBy('name')));
+      const allDocs = doctorsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as { id: string; name: string; department: string }));
+      setDoctors(allDocs);
+    } catch (error) {
+      console.error("Failed to fetch departments or doctors:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Could not load department and doctor data.',
+      });
+    }
+  }, [toast]);
 
   useEffect(() => {
-    if (watchedDepartment && doctorsByDepartment[watchedDepartment.toLowerCase()]) {
-        setAvailableDoctors(doctorsByDepartment[watchedDepartment.toLowerCase()]);
+    fetchDepartmentsAndDoctors();
+  }, [fetchDepartmentsAndDoctors]);
+  
+  const watchedDepartment = form.watch('department');
+
+  useEffect(() => {
+    if (watchedDepartment) {
+        const filteredDoctors = doctors.filter(
+            (doc) => doc.department.toLowerCase() === watchedDepartment.toLowerCase()
+        );
+        setAvailableDoctors(filteredDoctors);
     } else {
         setAvailableDoctors([]);
     }
-    // Reset doctor when department changes
     form.setValue('doctorName', '');
-  }, [watchedDepartment, form]);
+  }, [watchedDepartment, doctors, form]);
 
   const searchPatients = useCallback(async (searchTerm: string) => {
     if (!searchTerm) {
@@ -189,7 +214,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                 description: `Details for ${patientData.patientName} have been loaded. Please verify and proceed.`,
             });
         } else {
-             setIsPatientDataLoaded(false);
+            setIsPatientDataLoaded(false);
             form.reset({
                 ...form.getValues(),
                 patientName: '',
@@ -218,7 +243,6 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
     if (!patientSelectedFromPopover.current && searchValue) {
         fetchPatientByUmr(searchValue);
     }
-    // We use a short timeout to allow click events on the popover to register
     setTimeout(() => {
         setIsPopoverOpen(false);
     }, 150);
@@ -407,11 +431,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                                 !field.value && "text-muted-foreground"
                             )}
                             >
-                            {field.value
-                                ? departments.find(
-                                    (department) => department.label.toLowerCase() === field.value.toLowerCase()
-                                )?.label
-                                : "Select Department"}
+                            {field.value || "Select Department"}
                             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                             </Button>
                         </FormControl>
@@ -424,19 +444,19 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                                 <CommandGroup>
                                     {departments.map((department) => (
                                     <CommandItem
-                                        value={department.label}
-                                        key={department.value}
+                                        value={department.name}
+                                        key={department.id}
                                         onSelect={() => {
-                                        form.setValue("department", department.label)
+                                            form.setValue("department", department.name)
                                         }}
                                     >
                                         <Check
-                                        className={cn(
-                                            "mr-2 h-4 w-4",
-                                            department.label === field.value ? "opacity-100" : "opacity-0"
-                                        )}
+                                            className={cn(
+                                                "mr-2 h-4 w-4",
+                                                department.name === field.value ? "opacity-100" : "opacity-0"
+                                            )}
                                         />
-                                        {department.label}
+                                        {department.name}
                                     </CommandItem>
                                     ))}
                                 </CommandGroup>
@@ -466,11 +486,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                                 !field.value && "text-muted-foreground"
                             )}
                             >
-                            {field.value
-                                ? availableDoctors.find(
-                                    (doctor) => doctor.label.toLowerCase() === field.value.toLowerCase()
-                                )?.label
-                                : "Select Doctor"}
+                            {field.value || "Select Doctor"}
                             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                             </Button>
                         </FormControl>
@@ -483,19 +499,19 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                                 <CommandGroup>
                                     {availableDoctors.map((doctor) => (
                                     <CommandItem
-                                        value={doctor.label}
-                                        key={doctor.value}
+                                        value={doctor.name}
+                                        key={doctor.id}
                                         onSelect={() => {
-                                        form.setValue("doctorName", doctor.label)
+                                            form.setValue("doctorName", doctor.name)
                                         }}
                                     >
                                         <Check
-                                        className={cn(
-                                            "mr-2 h-4 w-4",
-                                            doctor.label === field.value ? "opacity-100" : "opacity-0"
-                                        )}
+                                            className={cn(
+                                                "mr-2 h-4 w-4",
+                                                doctor.name === field.value ? "opacity-100" : "opacity-0"
+                                            )}
                                         />
-                                        {doctor.label}
+                                        {doctor.name}
                                     </CommandItem>
                                     ))}
                                 </CommandGroup>
@@ -515,9 +531,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                         <FormLabel>Appointment Type</FormLabel>
                         <FormControl>
                             <RadioGroup
-                            onValueChange={(value) => {
-                                field.onChange(value);
-                            }}
+                            onValueChange={field.onChange}
                             value={field.value}
                             className="flex space-x-4"
                             >

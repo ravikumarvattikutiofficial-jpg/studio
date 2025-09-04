@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { ClipboardPlus, LayoutDashboard, Lock, Stethoscope } from 'lucide-react';
+import { ClipboardPlus, LayoutDashboard, Lock, Stethoscope, ShieldCheck } from 'lucide-react';
 import {
   SidebarProvider,
   Sidebar,
@@ -23,6 +23,7 @@ import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 const menuItems = [
   { href: '/front-office', label: 'Front Office', icon: LayoutDashboard },
   { href: '/doctor', label: 'Doctor View', icon: Stethoscope },
+  { href: '/admin', label: 'Admin', icon: ShieldCheck },
 ];
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
@@ -54,19 +55,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <SidebarMenu>
             {menuItems.map((item) => (
               <SidebarMenuItem key={item.href}>
-                <Link href={item.disabled ? '#' : item.href} tabIndex={-1} aria-disabled={item.disabled}>
+                <Link href={item.href}>
                   <SidebarMenuButton
-                    isActive={!item.disabled && pathname.startsWith(item.href)}
-                    disabled={item.disabled}
-                    className={item.disabled ? 'cursor-not-allowed opacity-50' : ''}
+                    isActive={pathname.startsWith(item.href)}
                   >
                     <item.icon />
                     <span>{item.label}</span>
-                    {item.tag && (
-                      <span className="ml-auto text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
-                        {item.tag}
-                      </span>
-                    )}
                   </SidebarMenuButton>
                 </Link>
               </SidebarMenuItem>
