@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Loader2, Search, XCircle } from 'lucide-react';
-import { collection, query, where, Timestamp, orderBy, onSnapshot, getDocs } from 'firebase/firestore';
+import { collection, query, where, Timestamp, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { PatientForm } from '@/components/patient-form';
 import { PatientList } from '@/components/patient-list';
@@ -37,8 +37,8 @@ export default function FrontOfficePage() {
     setAppliedDateRange(todaysRange);
   }, []);
 
-  const fetchPatients = useCallback(async (range: DateRange) => {
-    if (!range.from) {
+  const fetchPatients = useCallback(async (range?: DateRange) => {
+    if (!range?.from) {
         setPatients([]);
         setIsLoading(false);
         return;
@@ -121,9 +121,9 @@ export default function FrontOfficePage() {
 
   return (
     <div className="flex flex-col space-y-8">
-      <PatientForm onRegistrationSuccess={() => fetchPatients(appliedDateRange!)} />
+      <PatientForm onRegistrationSuccess={() => fetchPatients(appliedDateRange)} />
       <div id="patient-list">
-        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-center font-headline text-foreground mb-4 sm:mb-6">
+        <h2 className="text-xl sm:text-2d`xl font-bold tracking-tight text-center font-headline text-foreground mb-4 sm:mb-6">
           Registered Patients / Appointments
         </h2>
         <div className="max-w-4xl mx-auto p-4 mb-4 sm:mb-6 bg-card rounded-lg shadow-md">
@@ -164,3 +164,5 @@ export default function FrontOfficePage() {
     </div>
   );
 }
+
+    

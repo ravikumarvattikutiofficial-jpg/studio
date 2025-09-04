@@ -11,7 +11,7 @@ import { format, startOfDay, endOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot, doc, updateDoc, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, query, where, doc, updateDoc, Timestamp, getDocs } from 'firebase/firestore';
 
 
 export default function DoctorPage() {
@@ -25,20 +25,19 @@ export default function DoctorPage() {
     setCurrentDate(format(new Date(), 'MMMM dd, yyyy'));
   }, []);
 
-  useEffect(() => {
+  const fetchTodaysPatients = useCallback(async () => {
     setIsLoading(true);
     const todayStart = Timestamp.fromDate(startOfDay(new Date()));
     const todayEnd = Timestamp.fromDate(endOfDay(new Date()));
 
-    // This query is simple and should be fast. 
-    // It requires a single-field index on 'registeredAt' which Firestore creates automatically.
     const q = query(
         collection(db, "patients"), 
         where("registeredAt", ">=", todayStart),
         where("registeredAt", "<=", todayEnd)
     );
 
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+    try {
+        const querySnapshot = await getDocs(q);
         const patientsData = querySnapshot.docs.map(doc => {
             const data = doc.data();
             return {
@@ -52,19 +51,21 @@ export default function DoctorPage() {
         patientsData.sort((a, b) => new Date(a.registeredAt as string).getTime() - new Date(b.registeredAt as string).getTime());
 
         setTodaysPatients(patientsData);
-        setIsLoading(false);
-    }, (error) => {
+    } catch (error) {
         console.error("Failed to load patient data:", error);
         toast({
             variant: 'destructive',
             title: 'Error',
-            description: 'Failed to load patient data. Check your connection and Firestore rules.',
+            description: 'Failed to load patient data. Check connection and Firestore rules.',
         });
+    } finally {
         setIsLoading(false);
-    });
-
-    return () => unsubscribe();
+    }
   }, [toast]);
+
+  useEffect(() => {
+    fetchTodaysPatients();
+  }, [fetchTodaysPatients]);
 
 
   const handleMarkAsCompleted = async (patientId: string) => {
@@ -77,6 +78,8 @@ export default function DoctorPage() {
             title: 'Success',
             description: 'Appointment marked as completed.',
         });
+        // Refetch to update the list
+        fetchTodaysPatients();
     } catch (error) {
         console.error("Failed to update patient status:", error);
         toast({
@@ -194,3 +197,5 @@ export default function DoctorPage() {
     </div>
   );
 }
+
+    

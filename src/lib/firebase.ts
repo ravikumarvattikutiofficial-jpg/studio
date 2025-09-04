@@ -6,12 +6,12 @@ import { getFirestore } from "firebase/firestore";
 // IMPORTANT: This is a public configuration and is safe to expose.
 // Security is handled by Firestore Security Rules.
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_AUTH_DOMAIN",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_STORAGE_BUCKET",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyA7JLzW0xFKF_SSr6Zv66Wp5KJrKgmmiv0",
+  authDomain: "umr-prescription-app.firebaseapp.com",
+  projectId: "umr-prescription-app",
+  storageBucket: "umr-prescription-app.appspot.com",
+  messagingSenderId: "409129434121",
+  appId: "1:409129434121:web:ded3da23c7c25b2a01347a"
 };
 
 // Initialize Firebase
