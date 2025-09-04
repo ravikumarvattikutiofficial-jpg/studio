@@ -47,7 +47,10 @@ interface PatientFormProps {
 export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
-  const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+  const [isUmrPopoverOpen, setIsUmrPopoverOpen] = useState(false);
+  const [isDepartmentPopoverOpen, setIsDepartmentPopoverOpen] = useState(false);
+  const [isDoctorPopoverOpen, setIsDoctorPopoverOpen] = useState(false);
+
   const [foundPatients, setFoundPatients] = useState<Patient[]>([]);
   const umrInputContainerRef = useRef<HTMLDivElement>(null);
   const [searchValue, setSearchValue] = useState("");
@@ -113,7 +116,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
   const searchPatients = useCallback(async (searchTerm: string) => {
     if (!searchTerm) {
         setFoundPatients([]);
-        setIsPopoverOpen(false);
+        setIsUmrPopoverOpen(false);
         return;
     }
     setIsSearching(true);
@@ -135,7 +138,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
             ...doc.data()
         } as Patient));
         setFoundPatients(patientsData);
-        setIsPopoverOpen(patientsData.length > 0);
+        setIsUmrPopoverOpen(patientsData.length > 0);
     } catch (error) {
         console.error("Error searching patients:", error);
         toast({
@@ -158,7 +161,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
         searchPatients(numericValue);
     } else {
         setFoundPatients([]);
-        setIsPopoverOpen(false);
+        setIsUmrPopoverOpen(false);
     }
   };
 
@@ -174,9 +177,10 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
       contactNumber: patient.contactNumber,
       department: patient.department,
       doctorName: patient.doctorName,
+      appointmentType: 'REVIEW',
     });
     setSearchValue(umrSuffix);
-    setIsPopoverOpen(false);
+    setIsUmrPopoverOpen(false);
     setFoundPatients([]);
   };
   
@@ -190,7 +194,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
         appointmentType: 'NEW'
     });
     setFoundPatients([]);
-    setIsPopoverOpen(false);
+    setIsUmrPopoverOpen(false);
     setSearchValue("");
     patientSelectedFromPopover.current = false;
     setIsPatientDataLoaded(false);
@@ -221,6 +225,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                 contactNumber: '',
                 department: '',
                 doctorName: '',
+                appointmentType: 'NEW',
             });
             toast({
                 variant: 'default',
@@ -244,7 +249,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
         fetchPatientByUmr(searchValue);
     }
     setTimeout(() => {
-        setIsPopoverOpen(false);
+        setIsUmrPopoverOpen(false);
     }, 150);
   };
 
@@ -313,7 +318,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>UMR Number</FormLabel>
-                    <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
+                    <Popover open={isUmrPopoverOpen} onOpenChange={setIsUmrPopoverOpen}>
                       <PopoverTrigger asChild>
                         <div ref={umrInputContainerRef} className="relative flex items-center">
                           <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
@@ -420,7 +425,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
                     <FormLabel>Department</FormLabel>
-                    <Popover>
+                    <Popover open={isDepartmentPopoverOpen} onOpenChange={setIsDepartmentPopoverOpen}>
                         <PopoverTrigger asChild>
                         <FormControl>
                             <Button
@@ -448,6 +453,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                                         key={department.id}
                                         onSelect={() => {
                                             form.setValue("department", department.name)
+                                            setIsDepartmentPopoverOpen(false)
                                         }}
                                     >
                                         <Check
@@ -474,7 +480,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
                     <FormLabel>Doctor's Name</FormLabel>
-                     <Popover>
+                     <Popover open={isDoctorPopoverOpen} onOpenChange={setIsDoctorPopoverOpen}>
                         <PopoverTrigger asChild>
                         <FormControl>
                             <Button
@@ -503,6 +509,7 @@ export function PatientForm({ onRegistrationSuccess, patients = [] }: PatientFor
                                         key={doctor.id}
                                         onSelect={() => {
                                             form.setValue("doctorName", doctor.name)
+                                            setIsDoctorPopoverOpen(false)
                                         }}
                                     >
                                         <Check
