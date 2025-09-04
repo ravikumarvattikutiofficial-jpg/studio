@@ -7,9 +7,9 @@ import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, where } fr
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PlusCircle, Trash2, List, UserPlus } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, Building, UserPlus, Users } from 'lucide-react';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 interface Department {
   id: string;
@@ -22,35 +22,38 @@ interface Doctor {
   department: string;
 }
 
+interface DepartmentWithDoctors extends Department {
+    doctors: Doctor[];
+    newDoctorName: string;
+}
+
+
 export default function AdminPage() {
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [departments, setDepartments] = useState<DepartmentWithDoctors[]>([]);
   const [newDepartment, setNewDepartment] = useState('');
-  const [newDoctorName, setNewDoctorName] = useState('');
-  const [selectedDept, setSelectedDept] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
+      // Fetch departments sorted by name
       const deptQuery = query(collection(db, 'departments'), orderBy('name'));
       const deptSnapshot = await getDocs(deptQuery);
-      setDepartments(deptSnapshot.docs.map(doc => ({ id: doc.id, name: doc.data().name })));
+      const depts = deptSnapshot.docs.map(doc => ({ id: doc.id, name: doc.data().name, doctors: [], newDoctorName: '' }));
 
+      // Fetch all doctors
       const doctorSnapshot = await getDocs(collection(db, 'doctors'));
-      const doctorData = doctorSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
+      const allDoctors = doctorSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Doctor));
       
-      // Sort doctors on the client-side
-      doctorData.sort((a, b) => {
-        if (a.department < b.department) return -1;
-        if (a.department > b.department) return 1;
-        if (a.name < b.name) return -1;
-        if (a.name > b.name) return 1;
-        return 0;
+      // Group doctors by department
+      depts.forEach(dept => {
+          dept.doctors = allDoctors
+              .filter(doctor => doctor.department === dept.name)
+              .sort((a, b) => a.name.localeCompare(b.name));
       });
 
-      setDoctors(doctorData);
+      setDepartments(depts);
 
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -84,8 +87,7 @@ export default function AdminPage() {
     const departmentToDelete = departments.find(d => d.id === id);
     if (!departmentToDelete) return;
 
-    const doctorsInDept = doctors.filter(d => d.department === departmentToDelete.name);
-    if (doctorsInDept.length > 0) {
+    if (departmentToDelete.doctors.length > 0) {
         toast({ variant: 'destructive', title: 'Cannot Delete', description: 'Delete all doctors in this department before deleting the department.' });
         return;
     }
@@ -100,15 +102,18 @@ export default function AdminPage() {
     }
   };
 
-  const handleAddDoctor = async () => {
-    if (!newDoctorName.trim() || !selectedDept) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Doctor name and department are required.' });
+  const handleAddDoctor = async (department: DepartmentWithDoctors) => {
+    const { newDoctorName, name: departmentName } = department;
+    if (!newDoctorName.trim()) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Doctor name cannot be empty.' });
       return;
     }
     try {
-      await addDoc(collection(db, 'doctors'), { name: newDoctorName.toUpperCase(), department: selectedDept });
-      setNewDoctorName('');
-      setSelectedDept('');
+      await addDoc(collection(db, 'doctors'), { name: newDoctorName.toUpperCase(), department: departmentName });
+      
+      // Reset the specific input field
+      handleDoctorNameChange(department.id, '');
+
       toast({ title: 'Success', description: 'Doctor added successfully.' });
       fetchData();
     } catch (error) {
@@ -128,13 +133,21 @@ export default function AdminPage() {
     }
   };
 
+  const handleDoctorNameChange = (departmentId: string, value: string) => {
+      setDepartments(prevDepts => 
+        prevDepts.map(d => 
+            d.id === departmentId ? { ...d, newDoctorName: value } : d
+        )
+      );
+  };
+
   return (
-    <div className="grid gap-8 md:grid-cols-2">
+    <div className="space-y-8">
       {/* Department Management Card */}
       <Card className="shadow-lg">
         <CardHeader>
           <div className="flex items-center gap-3">
-            <List className="w-6 h-6 text-primary" />
+            <Building className="w-6 h-6 text-primary" />
             <div>
               <CardTitle>Department Management</CardTitle>
               <CardDescription>Add, view, or remove departments.</CardDescription>
@@ -148,66 +161,84 @@ export default function AdminPage() {
               value={newDepartment}
               onChange={(e) => setNewDepartment(e.target.value)}
             />
-            <Button onClick={handleAddDepartment}><PlusCircle className="mr-2 h-4 w-4" /> Add</Button>
-          </div>
-          <div className="space-y-2 rounded-md border p-2 max-h-60 overflow-y-auto">
-            {isLoading ? <Loader2 className="mx-auto my-4 h-6 w-6 animate-spin" /> : departments.length === 0 ? <p className="text-sm text-muted-foreground text-center p-2">No departments found.</p> : departments.map(dept => (
-              <div key={dept.id} className="flex items-center justify-between p-2 rounded-md hover:bg-secondary">
-                <span className="font-medium text-sm">{dept.name}</span>
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteDepartment(dept.id)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            ))}
+            <Button onClick={handleAddDepartment}><PlusCircle className="mr-2 h-4 w-4" /> Add Department</Button>
           </div>
         </CardContent>
       </Card>
       
-      {/* Doctor Management Card */}
+      {/* Departments & Doctors Management Card */}
       <Card className="shadow-lg">
         <CardHeader>
            <div className="flex items-center gap-3">
-            <UserPlus className="w-6 h-6 text-primary" />
+            <Users className="w-6 h-6 text-primary" />
             <div>
-              <CardTitle>Doctor Management</CardTitle>
-              <CardDescription>Add, view, or remove doctors.</CardDescription>
+              <CardTitle>Departments & Doctors</CardTitle>
+              <CardDescription>Manage doctors within each department.</CardDescription>
             </div>
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <Input
-              placeholder="New Doctor Name"
-              value={newDoctorName}
-              onChange={(e) => setNewDoctorName(e.target.value)}
-            />
-            <Select value={selectedDept} onValueChange={setSelectedDept}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select Department" />
-              </SelectTrigger>
-              <SelectContent>
-                {departments.map(dept => (
-                  <SelectItem key={dept.id} value={dept.name}>{dept.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-           <Button onClick={handleAddDoctor} className="w-full"><PlusCircle className="mr-2 h-4 w-4" /> Add Doctor</Button>
-          <div className="space-y-2 rounded-md border p-2 max-h-60 overflow-y-auto">
-            {isLoading ? <Loader2 className="mx-auto my-4 h-6 w-6 animate-spin" /> : doctors.length === 0 ? <p className="text-sm text-muted-foreground text-center p-2">No doctors found.</p> : doctors.map(doc => (
-              <div key={doc.id} className="flex items-center justify-between p-2 rounded-md hover:bg-secondary">
-                <div>
-                  <span className="font-medium text-sm">{doc.name}</span>
-                  <p className="text-xs text-muted-foreground">{doc.department}</p>
+        <CardContent>
+           {isLoading ? (
+                <div className="flex justify-center items-center py-10">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteDoctor(doc.id)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            ))}
-          </div>
+            ) : departments.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center p-4">No departments found. Add a department above to get started.</p>
+            ) : (
+                <Accordion type="single" collapsible className="w-full">
+                    {departments.map((dept) => (
+                        <AccordionItem value={dept.id} key={dept.id}>
+                            <div className="flex items-center justify-between hover:bg-secondary/50 rounded-md">
+                                <AccordionTrigger className="flex-1 px-4 py-3 text-sm font-semibold">
+                                    <div className="flex items-center gap-3">
+                                        <span>{dept.name}</span>
+                                        <span className="text-xs font-normal text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">
+                                            {dept.doctors.length} {dept.doctors.length === 1 ? 'doctor' : 'doctors'}
+                                        </span>
+                                    </div>
+                                </AccordionTrigger>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 mr-2 text-destructive" onClick={() => handleDeleteDepartment(dept.id)}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </div>
+                            <AccordionContent className="p-4 bg-secondary/30 rounded-b-md border-t">
+                                <div className="space-y-4">
+                                     {/* Add Doctor Form */}
+                                     <div className="space-y-2">
+                                        <h4 className="text-sm font-semibold flex items-center gap-2"><UserPlus className="h-4 w-4"/> Add New Doctor</h4>
+                                        <div className="flex gap-2">
+                                            <Input
+                                                placeholder="New Doctor Name"
+                                                value={dept.newDoctorName}
+                                                onChange={(e) => handleDoctorNameChange(dept.id, e.target.value)}
+                                            />
+                                            <Button size="sm" onClick={() => handleAddDoctor(dept)}>
+                                                <PlusCircle className="mr-2 h-4 w-4" /> Add
+                                            </Button>
+                                        </div>
+                                     </div>
+                                     {/* Doctor List */}
+                                     <div className="space-y-2">
+                                        {dept.doctors.length > 0 ? dept.doctors.map(doctor => (
+                                            <div key={doctor.id} className="flex items-center justify-between p-2 rounded-md bg-background hover:shadow-sm">
+                                                <span className="font-medium text-sm">{doctor.name}</span>
+                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleDeleteDoctor(doctor.id)}>
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+                                        )) : (
+                                            <p className="text-sm text-muted-foreground text-center p-2">No doctors in this department yet.</p>
+                                        )}
+                                     </div>
+                                </div>
+                            </AccordionContent>
+                        </AccordionItem>
+                    ))}
+                </Accordion>
+            )}
         </CardContent>
       </Card>
     </div>
   );
 }
+
