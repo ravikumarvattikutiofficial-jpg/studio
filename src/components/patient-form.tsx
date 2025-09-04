@@ -50,6 +50,9 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
   const umrInputContainerRef = useRef<HTMLDivElement>(null);
   const [searchValue, setSearchValue] = useState("");
   const [isSearching, setIsSearching] = useState(false);
+  
+  // A flag to track if a patient was selected from the popover
+  const patientSelectedFromPopover = useRef(false);
 
 
   const form = useForm<PatientFormData>({
@@ -109,6 +112,7 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
     const numericValue = value.replace(/\D/g, '');
     setSearchValue(numericValue);
     form.setValue('umr_no', numericValue, { shouldValidate: true });
+    patientSelectedFromPopover.current = false; // Reset flag on new input
     if (numericValue) {
         searchPatients(numericValue);
     } else {
@@ -119,13 +123,14 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
 
 
   const handlePatientSelect = (patient: Patient) => {
+    patientSelectedFromPopover.current = true; // Set flag
     const umrSuffix = patient.umrno.replace(UMR_PREFIX, '');
     form.reset({
       umr_no: umrSuffix,
       patientName: patient.patientName,
       contactNumber: patient.contactNumber,
-      department: '',
-      doctorName: '',
+      department: '', // Clear these for a new appointment
+      doctorName: '', // Clear these for a new appointment
       appointmentType: 'REVIEW'
     });
     setSearchValue(umrSuffix);
@@ -145,6 +150,7 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
     setFoundPatients([]);
     setIsPopoverOpen(false);
     setSearchValue("");
+    patientSelectedFromPopover.current = false;
   };
 
   const fetchPatientByUmr = useCallback(async (umrSuffix: string) => {
@@ -161,13 +167,22 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
             handlePatientSelect(patientData);
             toast({
                 title: "Patient Found",
-                description: `Details for ${patientData.patientName} have been loaded.`,
+                description: `Details for ${patientData.patientName} have been loaded for a Review appointment.`,
             });
         } else {
+            // This is a new patient, clear the details but keep the UMR number
+             form.reset({
+                umr_no: umrSuffix,
+                patientName: '',
+                contactNumber: '',
+                department: form.getValues('department'),
+                doctorName: form.getValues('doctorName'),
+                appointmentType: 'NEW'
+            });
             toast({
-                variant: 'destructive',
-                title: "Patient Not Found",
-                description: `No patient found with UMR No. ${fullUmr}`,
+                variant: 'default',
+                title: "New Patient",
+                description: `No patient found with UMR No. ${fullUmr}. Please fill in details for a New appointment.`,
             });
         }
     } catch (error) {
@@ -178,23 +193,18 @@ export function PatientForm({ onRegistrationSuccess }: PatientFormProps) {
             description: "Failed to fetch patient details.",
         });
     }
-  }, [toast]);
+  }, [toast, form]);
 
 
   const handleUmrBlur = () => {
-    // This timeout gives the popover's onSelect a chance to fire before the blur event closes it.
+    // Use a short timeout to let popover selection happen first
     setTimeout(() => {
-        // We only want to auto-fetch if the user is NOT selecting from the popover.
-        // If the popover is still open, it means the user hasn't clicked an item.
-        if (!isPopoverOpen) {
-            // Check if there is a value and if it hasn't been auto-filled already
-            // We check this by seeing if the appointment type is still 'NEW'
-            if (searchValue && form.getValues('appointmentType') === 'NEW') {
-                fetchPatientByUmr(searchValue);
-            }
+        // If user did NOT select from popover and there is a value, fetch it
+        if (!patientSelectedFromPopover.current && searchValue) {
+            fetchPatientByUmr(searchValue);
         }
         setIsPopoverOpen(false);
-    }, 200);
+    }, 150);
   };
 
   async function onSubmit(data: PatientFormData) {
