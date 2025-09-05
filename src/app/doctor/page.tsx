@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle, Info, ChevronLeft } from "lucide-react";
+import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle, Info } from "lucide-react";
 import type { Patient } from '@/lib/types';
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -40,8 +40,6 @@ interface Department {
     reviewPendingCount: number;
 }
 
-type View = 'departments' | 'doctors' | 'patients';
-
 const RADIOLOGY_TESTS = ["CT", "X-RAY", "PET-CT", "MRI", "ULTRASOUND"];
 
 export default function DoctorPage() {
@@ -53,10 +51,6 @@ export default function DoctorPage() {
     const [activePhotoSlot, setActivePhotoSlot] = useState<0 | 1 | null>(null);
     const [previewImage, setPreviewImage] = useState<string | null>(null);
 
-    const [view, setView] = useState<View>('departments');
-    const [selectedDept, setSelectedDept] = useState<Department | null>(null);
-    const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
-    
     const { toast } = useToast();
     const { videoRef, takePhoto, photo, clearPhoto, hasCameraPermission, stopStream } = useCamera();
 
@@ -364,46 +358,28 @@ export default function DoctorPage() {
         }
     };
     
-     const handleBack = () => {
-        if (view === 'patients') {
-            setView('doctors');
-            setSelectedDoctor(null);
-        } else if (view === 'doctors') {
-            setView('departments');
-            setSelectedDept(null);
-        }
-    };
-
-    const handleSelectDept = (dept: Department) => {
-        setSelectedDept(dept);
-        setView('doctors');
-    };
-
-    const handleSelectDoctor = (doctor: Doctor) => {
-        setSelectedDoctor(doctor);
-        setView('patients');
-    };
-    
     const renderHeader = () => (
-         <Card className="shadow-sm sticky top-0 z-10 rounded-none border-x-0 border-t-0">
+        <Card className="shadow-sm sticky top-0 z-10 bg-background/95 backdrop-blur-sm rounded-none border-x-0 border-t-0">
             <CardHeader className="p-3">
-                <div className="flex items-center gap-2">
-                    <Stethoscope className="w-6 h-6 text-primary" />
-                    <div>
-                        <CardTitle className="text-base font-headline">Doctor's Rota</CardTitle>
-                        <CardDescription className="text-xs">{currentDate}</CardDescription>
+                <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-2">
+                        <Stethoscope className="w-6 h-6 text-primary" />
+                        <div>
+                            <CardTitle className="text-base font-headline">Doctor's Rota</CardTitle>
+                            <CardDescription className="text-xs">{currentDate}</CardDescription>
+                        </div>
                     </div>
-                </div>
-                <div className="flex gap-2 pt-2 flex-wrap">
-                    <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">
-                       Completed: {departments.reduce((acc, d) => acc + d.completedCount, 0)}
-                    </Badge>
-                    <Badge variant="destructive" className="text-xs">
-                       Pending: {departments.reduce((acc, d) => acc + d.pendingCount, 0)}
-                    </Badge>
-                    <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">
-                       Review: {departments.reduce((acc, d) => acc + d.reviewPendingCount, 0)}
-                    </Badge>
+                    <div className="flex gap-2 pt-2 flex-wrap">
+                        <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">
+                           Completed: {departments.reduce((acc, d) => acc + d.completedCount, 0)}
+                        </Badge>
+                        <Badge variant="destructive" className="text-xs">
+                           Pending: {departments.reduce((acc, d) => acc + d.pendingCount, 0)}
+                        </Badge>
+                        <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">
+                           Review: {departments.reduce((acc, d) => acc + d.reviewPendingCount, 0)}
+                        </Badge>
+                    </div>
                 </div>
             </CardHeader>
         </Card>
@@ -707,77 +683,6 @@ export default function DoctorPage() {
         </Card>
     );
 
-    const renderDepartmentList = () => (
-        <div className="space-y-2 p-2">
-            {departments.map(dept => (
-                <Card key={dept.id} className="shadow-sm hover:shadow-md transition-shadow cursor-pointer" onClick={() => handleSelectDept(dept)}>
-                    <CardHeader className="p-3">
-                        <div className="flex justify-between items-center">
-                            <CardTitle className="text-sm font-semibold text-primary">{dept.name}</CardTitle>
-                            <Badge>
-                                {dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'}
-                            </Badge>
-                        </div>
-                        <div className="flex gap-2 pt-2 flex-wrap">
-                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">C: {dept.completedCount}</Badge>
-                            <Badge variant="destructive" className="text-xs">P: {dept.pendingCount}</Badge>
-                            {dept.reviewPendingCount > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">R: {dept.reviewPendingCount}</Badge>}
-                        </div>
-                    </CardHeader>
-                </Card>
-            ))}
-        </div>
-    );
-    
-    const renderDoctorList = () => {
-        if (!selectedDept) return null;
-        return (
-            <div className="space-y-2">
-                 <Card className="shadow-sm sticky top-0 z-10 rounded-b-none border-x-0 border-t-0">
-                    <CardHeader className="p-2">
-                        <div className="flex items-center gap-2">
-                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleBack}>
-                                <ChevronLeft className="h-5 w-5" />
-                            </Button>
-                            <h2 className="text-base font-semibold">{selectedDept.name}</h2>
-                        </div>
-                    </CardHeader>
-                </Card>
-                <div className="p-2 space-y-2">
-                    {selectedDept.doctors.map(doctor => (
-                        <Card key={doctor.id} className="shadow-sm hover:shadow-md transition-shadow cursor-pointer" onClick={() => handleSelectDoctor(doctor)}>
-                             <CardHeader className="p-3 flex flex-row justify-between items-center">
-                                <CardTitle className="text-sm font-medium">Dr. {doctor.name}</CardTitle>
-                                <Badge>{doctor.patients.length} Patient{doctor.patients.length === 1 ? '' : 's'}</Badge>
-                             </CardHeader>
-                        </Card>
-                    ))}
-                </div>
-            </div>
-        )
-    };
-    
-    const renderPatientList = () => {
-         if (!selectedDoctor) return null;
-         return (
-             <div className="space-y-2">
-                 <Card className="shadow-sm sticky top-0 z-10 rounded-b-none border-x-0 border-t-0">
-                    <CardHeader className="p-2">
-                         <div className="flex items-center gap-2">
-                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleBack}>
-                                <ChevronLeft className="h-5 w-5" />
-                            </Button>
-                            <h2 className="text-base font-semibold">Dr. {selectedDoctor.name}</h2>
-                        </div>
-                    </CardHeader>
-                </Card>
-                <div className="p-2 space-y-2">
-                    {selectedDoctor.patients.map(p => renderPatientDetails(p))}
-                </div>
-            </div>
-        )
-    };
-
     if (isLoading) {
         return (
             <div className="flex flex-col items-center justify-center gap-4 py-16 text-muted-foreground">
@@ -806,12 +711,44 @@ export default function DoctorPage() {
     
     return (
         <div className="h-full flex flex-col">
-            {view === 'departments' && renderHeader()}
+            {renderHeader()}
             
-            <div className="flex-grow overflow-y-auto">
-                 {view === 'departments' && renderDepartmentList()}
-                 {view === 'doctors' && renderDoctorList()}
-                 {view === 'patients' && renderPatientList()}
+            <div className="flex-grow overflow-y-auto p-2">
+                 <Accordion type="single" collapsible className="w-full space-y-2">
+                    {departments.map(dept => (
+                        <Card key={dept.id} className="shadow-sm">
+                            <AccordionItem value={dept.id} className="border-b-0">
+                                <AccordionTrigger className="p-3 hover:no-underline text-base font-semibold">
+                                     <div className="flex justify-between items-center w-full">
+                                        <div className="flex flex-col items-start gap-1">
+                                            <h3 className="text-primary">{dept.name}</h3>
+                                            <Badge>
+                                                {dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'}
+                                            </Badge>
+                                        </div>
+                                        <div className="flex gap-2 flex-wrap justify-end">
+                                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">C: {dept.completedCount}</Badge>
+                                            <Badge variant="destructive" className="text-xs">P: {dept.pendingCount}</Badge>
+                                            {dept.reviewPendingCount > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">R: {dept.reviewPendingCount}</Badge>}
+                                        </div>
+                                    </div>
+                                </AccordionTrigger>
+                                <AccordionContent className="p-4 border-t bg-secondary/30">
+                                    <div className="space-y-4">
+                                        {dept.doctors.map(doctor => (
+                                            <div key={doctor.id}>
+                                                <h4 className="font-semibold text-sm mb-2 p-2 bg-secondary rounded-md">Dr. {doctor.name} ({doctor.patients.length})</h4>
+                                                <div className="space-y-2">
+                                                    {doctor.patients.map(patient => renderPatientDetails(patient))}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </AccordionContent>
+                            </AccordionItem>
+                        </Card>
+                    ))}
+                 </Accordion>
             </div>
             
             {/* Dialogs */}
