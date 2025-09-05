@@ -99,12 +99,13 @@ export default function DoctorPage() {
                 const doctorsInDept = allDoctors
                     .filter(d => d.department.toUpperCase() === deptName)
                     .map(d => {
-                        const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.patientName));
+                        const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.name));
                         return {
                             ...d,
                             patients: doctorPatients
                         }
-                    });
+                    })
+                    .filter(d => d.patients.length > 0);
 
                 const allDeptPatients = doctorsInDept.flatMap(d => d.patients);
                  allDeptPatients.forEach(p => {
@@ -265,8 +266,6 @@ export default function DoctorPage() {
         
         finalPatientData.status = newStatus;
         finalPatientData.doctorHasSaved = true;
-        // The doctor's view should not set reviewPending. This is done by lab/radiology.
-        // finalPatientData.reviewPending = newStatus === 'PENDING';
 
         const patientRef = doc(db, "patients", patientId);
         try {
@@ -773,3 +772,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
