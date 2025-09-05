@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle, Info, ChevronLeft } from "lucide-react";
+import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle, Info } from "lucide-react";
 import type { Patient } from '@/lib/types';
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -51,10 +51,6 @@ export default function DoctorPage() {
     const [activePhotoSlot, setActivePhotoSlot] = useState<0 | 1 | null>(null);
     const [previewImage, setPreviewImage] = useState<string | null>(null);
     
-    // Navigation state
-    const [selectedDept, setSelectedDept] = useState<Department | null>(null);
-    const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
-
     const { toast } = useToast();
     const { videoRef, takePhoto, photo, clearPhoto, hasCameraPermission, stopStream } = useCamera();
 
@@ -103,7 +99,7 @@ export default function DoctorPage() {
                 const doctorsInDept = allDoctors
                     .filter(d => d.department.toUpperCase() === deptName)
                     .map(d => {
-                        const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.name));
+                        const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.patientName));
                         return {
                             ...d,
                             patients: doctorPatients
@@ -120,7 +116,7 @@ export default function DoctorPage() {
                 completedCount = allDeptPatients.filter(p => p.status === 'COMPLETED').length;
 
                 return { id: deptDoc.id, name: deptName, doctors: doctorsInDept, completedCount, pendingCount, reviewPendingCount };
-            }).filter(d => (d.completedCount + d.pendingCount + d.reviewPendingCount) > 0);
+            }).filter(d => d.doctors.length > 0);
 
             setDepartments(depts);
         } catch (error) {
@@ -361,48 +357,27 @@ export default function DoctorPage() {
         }
     };
     
-    const goBack = () => {
-        if(selectedDoctor) {
-            setSelectedDoctor(null);
-        } else if (selectedDept) {
-            setSelectedDept(null);
-        }
-    }
-
-    const getHeader = () => {
-        if (selectedDoctor) return `Dr. ${selectedDoctor.name}'s Patients`;
-        if (selectedDept) return `${selectedDept.name} Department`;
-        return "Doctor's Rota";
-    }
-
     const renderHeader = () => (
          <Card className="shadow-md sticky top-0 z-10">
             <CardHeader>
                 <div className="flex items-center gap-3">
-                    { (selectedDept) && (
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={goBack}>
-                            <ChevronLeft />
-                        </Button>
-                    )}
                     <Stethoscope className="w-7 h-7 text-primary hidden sm:block" />
                     <div>
-                        <CardTitle className="text-lg sm:text-xl font-headline">{getHeader()}</CardTitle>
+                        <CardTitle className="text-lg sm:text-xl font-headline">Doctor's Rota</CardTitle>
                         <CardDescription className="text-xs">{currentDate}</CardDescription>
                     </div>
                 </div>
-                 { !selectedDept && (
-                    <div className="flex gap-2 pt-2 flex-wrap">
-                        <Badge variant="secondary" className="bg-green-100 text-green-800">
-                           Completed: {departments.reduce((acc, d) => acc + d.completedCount, 0)}
-                        </Badge>
-                        <Badge variant="destructive">
-                           Pending: {departments.reduce((acc, d) => acc + d.pendingCount, 0)}
-                        </Badge>
-                        <Badge variant="destructive" className="bg-amber-100 text-amber-800">
-                           Review: {departments.reduce((acc, d) => acc + d.reviewPendingCount, 0)}
-                        </Badge>
-                    </div>
-                )}
+                <div className="flex gap-2 pt-2 flex-wrap">
+                    <Badge variant="secondary" className="bg-green-100 text-green-800">
+                       Completed: {departments.reduce((acc, d) => acc + d.completedCount, 0)}
+                    </Badge>
+                    <Badge variant="destructive">
+                       Pending: {departments.reduce((acc, d) => acc + d.pendingCount, 0)}
+                    </Badge>
+                    <Badge variant="destructive" className="bg-amber-100 text-amber-800">
+                       Review: {departments.reduce((acc, d) => acc + d.reviewPendingCount, 0)}
+                    </Badge>
+                </div>
             </CardHeader>
         </Card>
     );
@@ -705,44 +680,16 @@ export default function DoctorPage() {
         </Card>
     );
 
-    const renderPatientList = () => (
+    const renderDoctorContent = (doctor: Doctor) => (
         <div className="p-2 space-y-2">
-            {selectedDoctor?.patients.map(p => renderPatientDetails(p))}
+            {doctor.patients.length > 0 ? (
+                doctor.patients.map(p => renderPatientDetails(p))
+            ) : (
+                <p className="p-4 text-center text-sm text-muted-foreground">No appointments for this doctor today.</p>
+            )}
         </div>
     );
-
-    const renderDoctorList = () => (
-        <div className="p-2 space-y-2">
-            {selectedDept?.doctors.map(doctor => (
-                <Card key={doctor.id} className="cursor-pointer hover:bg-secondary" onClick={() => setSelectedDoctor(doctor)}>
-                    <CardContent className="p-3 flex justify-between items-center">
-                        <p className="font-semibold text-primary">{doctor.name}</p>
-                        <Badge>{doctor.patients.length} Patient{doctor.patients.length === 1 ? '' : 's'}</Badge>
-                    </CardContent>
-                </Card>
-            ))}
-        </div>
-    );
-
-    const renderDepartmentList = () => (
-        <div className="p-2 space-y-2">
-            {departments.map(dept => (
-                <Card key={dept.id} className="cursor-pointer hover:bg-secondary" onClick={() => setSelectedDept(dept)}>
-                    <CardContent className="p-4">
-                        <div className="flex justify-between w-full items-center mb-2">
-                            <p className="font-semibold text-primary text-lg">{dept.name}</p>
-                        </div>
-                        <div className="flex gap-2 flex-wrap">
-                            <Badge variant="secondary" className="bg-green-100 text-green-800">Completed: {dept.completedCount}</Badge>
-                            <Badge variant="destructive">Pending: {dept.pendingCount}</Badge>
-                            {dept.reviewPendingCount > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800">Review: {dept.reviewPendingCount}</Badge>}
-                        </div>
-                    </CardContent>
-                </Card>
-            ))}
-        </div>
-    );
-
+    
     if (isLoading) {
         return (
             <div className="flex flex-col items-center justify-center gap-4 py-16 text-muted-foreground">
@@ -773,9 +720,43 @@ export default function DoctorPage() {
         <div className="space-y-4">
             {renderHeader()}
             
-            {!selectedDept && renderDepartmentList()}
-            {selectedDept && !selectedDoctor && renderDoctorList()}
-            {selectedDoctor && renderPatientList()}
+            <Accordion type="single" collapsible className="w-full space-y-4">
+                {departments.map(dept => (
+                    <Card key={dept.id}>
+                        <AccordionItem value={dept.id} className="border-b-0">
+                            <AccordionTrigger className="p-4 hover:no-underline text-lg font-semibold text-primary">
+                                <div className="flex justify-between w-full items-center">
+                                    <span>{dept.name}</span>
+                                    <div className="flex gap-2 flex-wrap justify-end">
+                                        <Badge variant="secondary" className="bg-green-100 text-green-800">Completed: {dept.completedCount}</Badge>
+                                        <Badge variant="destructive">Pending: {dept.pendingCount}</Badge>
+                                        {dept.reviewPendingCount > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800">Review: {dept.reviewPendingCount}</Badge>}
+                                    </div>
+                                </div>
+                            </AccordionTrigger>
+                            <AccordionContent className="p-2 border-t">
+                               <Accordion type="single" collapsible className="w-full space-y-2">
+                                    {dept.doctors.map(doctor => (
+                                         <Card key={doctor.id} className="bg-secondary/20">
+                                            <AccordionItem value={doctor.id} className="border-b-0">
+                                                <AccordionTrigger className="p-3 hover:no-underline font-medium text-primary">
+                                                     <div className="flex justify-between w-full items-center">
+                                                        <span>Dr. {doctor.name}</span>
+                                                        <Badge>{doctor.patients.length} Patient{doctor.patients.length === 1 ? '' : 's'}</Badge>
+                                                    </div>
+                                                </AccordionTrigger>
+                                                <AccordionContent className="p-2 border-t">
+                                                    {renderDoctorContent(doctor)}
+                                                </AccordionContent>
+                                            </AccordionItem>
+                                        </Card>
+                                    ))}
+                               </Accordion>
+                            </AccordionContent>
+                        </AccordionItem>
+                    </Card>
+                ))}
+            </Accordion>
             
             {/* Dialogs */}
             <Dialog open={isCameraDialogOpen} onOpenChange={handleCameraDialogChange}>
@@ -811,7 +792,3 @@ export default function DoctorPage() {
         </div>
     );
 }
-
-    
-
-    
