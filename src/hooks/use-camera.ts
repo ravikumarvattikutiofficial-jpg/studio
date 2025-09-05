@@ -47,8 +47,12 @@ export function useCamera() {
         if (videoRef.current) {
             const canvas = document.createElement('canvas');
             const video = videoRef.current;
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
+            
+            const maxWidth = 800; // Max width for the resized image
+            const scale = maxWidth / video.videoWidth;
+            canvas.width = maxWidth;
+            canvas.height = video.videoHeight * scale;
+
             const context = canvas.getContext('2d');
             if (context) {
                 context.drawImage(video, 0, 0, canvas.width, canvas.height);
