@@ -441,7 +441,7 @@ export default function DoctorPage() {
                                         <div key={slot} className="space-y-2">
                                             <p className="text-sm font-medium">Photo {slot + 1}</p>
                                                 {patientNotes[patient.id]?.prescriptionImages?.[slot] ? (
-                                                <div className="relative w-48 h-48 border rounded-md group">
+                                                <div className="relative w-32 h-32 border rounded-md group">
                                                     <Image src={patientNotes[patient.id]?.prescriptionImages?.[slot] as string} alt={`Prescription Preview ${slot+1}`} layout="fill" objectFit="contain" />
                                                     <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-2 transition-opacity">
                                                             <Dialog>
