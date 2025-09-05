@@ -115,7 +115,7 @@ export default function DoctorPage() {
                 completedCount = allDeptPatients.filter(p => p.status === 'COMPLETED').length;
 
                 return { id: deptDoc.id, name: deptName, doctors: doctorsInDept, completedCount, pendingCount, reviewPendingCount };
-            }).filter(d => d.doctors.length > 0 || d.completedCount > 0);
+            }).filter(d => (d.completedCount + d.pendingCount + d.reviewPendingCount) > 0);
 
             setDepartments(depts);
         } catch (error) {
@@ -265,6 +265,8 @@ export default function DoctorPage() {
         
         finalPatientData.status = newStatus;
         finalPatientData.doctorHasSaved = true;
+        // The doctor's view should not set reviewPending. This is done by lab/radiology.
+        // finalPatientData.reviewPending = newStatus === 'PENDING';
 
         const patientRef = doc(db, "patients", patientId);
         try {
