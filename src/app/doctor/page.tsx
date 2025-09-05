@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye } from "lucide-react";
+import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle } from "lucide-react";
 import type { Patient } from '@/lib/types';
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -38,6 +38,7 @@ interface Department {
     pendingCount: number;
 }
 
+const RADIOLOGY_TESTS = ["CT", "X-RAY", "PET-CT", "MRI", "ULTRASOUND"];
 
 export default function DoctorPage() {
     const [departments, setDepartments] = useState<Department[]>([]);
@@ -97,7 +98,7 @@ export default function DoctorPage() {
                     .map(d => {
                         const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.patientName));
                         doctorPatients.forEach(p => {
-                            if (p.status === 'COMPLETED') completedCount++;
+                            if (p.status === 'COMPLETED' && !p.reviewPending) completedCount++;
                             else pendingCount++;
                         });
                         return {
@@ -147,6 +148,23 @@ export default function DoctorPage() {
         });
     };
 
+    const handleRadiologyTestChange = (patientId: string, test: string, checked: boolean) => {
+        setPatientNotes(prev => {
+            const currentRadiology = (prev[patientId]?.radiology || { tests: [], plan: null }) as Patient['radiology'];
+            const newTests = checked 
+                ? [...(currentRadiology?.tests || []), test] 
+                : (currentRadiology?.tests || []).filter(t => t !== test);
+            
+            return {
+                ...prev,
+                [patientId]: {
+                    ...prev[patientId],
+                    radiology: { ...currentRadiology, tests: newTests }
+                }
+            };
+        });
+    };
+
     const handlePlanChange = <K extends 'radiology' | 'medicalAdmission' | 'surgicalAdmission' | 'labTests'>(
         patientId: string,
         field: K,
@@ -154,51 +172,41 @@ export default function DoctorPage() {
         value: 'IMMEDIATE' | 'PLANNED' | Date | undefined | null
     ) => {
         setPatientNotes(prev => {
-            const currentPlan = prev[patientId]?.[field] || { status: 'IMMEDIATE', date: null };
-            let updatedStatus: any = value;
-            if (subField === 'status' && (value === 'IMMEDIATE' || value === 'PLANNED')) {
-                updatedStatus = 'REQUESTED'; // Backend status
+            const currentFieldData = prev[patientId]?.[field];
+            let planObject: any = {};
+            if(field === 'radiology') {
+                planObject = (currentFieldData as Patient['radiology'])?.plan || { status: 'IMMEDIATE', date: null };
+            } else {
+                 planObject = currentFieldData || { status: 'IMMEDIATE', date: null };
             }
 
-            const updatedPlan = {
-                ...currentPlan,
-                [subField]: subField === 'status' ? updatedStatus : value,
-                // Store the frontend-facing status separately if needed, or handle it in the UI
-                _ui_status: subField === 'status' ? value : currentPlan._ui_status,
-                ...(subField === 'status' && value === 'IMMEDIATE' && { date: null })
-            };
-            
-             if (subField === 'status') {
-                if (value === 'IMMEDIATE' || value === 'PLANNED') {
-                    const planObject = {
-                        status: 'REQUESTED' as const,
-                        date: value === 'PLANNED' ? null : null,
-                         _ui_status: value
-                    };
-                    return {
-                        ...prev,
-                        [patientId]: {
-                            ...prev[patientId],
-                            [field]: planObject
-                        }
-                    };
+            if (subField === 'status' && (value === 'IMMEDIATE' || value === 'PLANNED')) {
+                planObject.status = value;
+                if (value === 'IMMEDIATE') {
+                    planObject.date = null;
                 }
+            } else if (subField === 'date') {
+                planObject.date = value;
             }
-            if (subField === 'date') {
-                 const newPlan = {
-                    ...(prev[patientId]?.[field] || { status: 'REQUESTED', _ui_status: 'PLANNED'}),
-                    date: value
-                };
-                 return {
-                    ...prev,
+
+            if (field === 'radiology') {
+                const currentRadiology = (prev[patientId]?.radiology || { tests: [], plan: null }) as Patient['radiology'];
+                return {
+                     ...prev,
                     [patientId]: {
                         ...prev[patientId],
-                        [field]: newPlan
+                        radiology: { ...currentRadiology, plan: planObject }
                     }
                 };
             }
             
-            return { ...prev };
+            return {
+                ...prev,
+                [patientId]: {
+                    ...prev[patientId],
+                    [field]: planObject
+                }
+            };
         });
     };
     
@@ -220,26 +228,33 @@ export default function DoctorPage() {
         }
 
         const patientData = patientNotes[patientId];
+        let finalPatientData: Partial<Patient> = { ...patientData };
+
+        const hasPendingLab = !!patientData?.labTests;
+        const hasPendingRadiology = !!patientData?.radiology?.tests && patientData.radiology.tests.length > 0;
+        const hasPendingAdmission = !!patientData?.medicalAdmission || !!patientData?.surgicalAdmission;
         
-        // Default to COMPLETED, but if any plan is requested, it becomes PENDING.
         let newStatus: 'COMPLETED' | 'PENDING' = 'COMPLETED';
-
-        if (patientData?.labTests?.status === 'REQUESTED' || patientData?.radiology?.status === 'REQUESTED' || patientData?.medicalAdmission?.status === 'REQUESTED' || patientData?.surgicalAdmission?.status === 'REQUESTED' ) {
+        let reviewPending = false;
+        
+        if (hasPendingLab || hasPendingRadiology || hasPendingAdmission) {
             newStatus = 'PENDING';
-        } else if (
-            (patientData?.labTests?.status === 'COMPLETED' || patientData?.radiology?.status === 'COMPLETED') &&
-            patientData?.status !== 'COMPLETED' // Already marked as completed by Lab/Radiology
-        ) {
-            newStatus = 'PENDING'; // It's back for review, so it's pending for the doctor.
-        }
+            reviewPending = true;
+            
+            if(hasPendingLab) finalPatientData.labTests = { ...patientData.labTests!, status: 'REQUESTED'};
+            if(hasPendingRadiology) finalPatientData.radiology = { ...patientData.radiology!, plan: {...patientData.radiology!.plan!, status: 'REQUESTED'}};
+            if(patientData?.medicalAdmission) finalPatientData.medicalAdmission = { ...patientData.medicalAdmission, status: 'REQUESTED'};
+            if(patientData?.surgicalAdmission) finalPatientData.surgicalAdmission = { ...patientData.surgicalAdmission, status: 'REQUESTED'};
 
+        }
+        
+        finalPatientData.status = newStatus;
+        finalPatientData.reviewPending = reviewPending;
+        finalPatientData.doctorHasSaved = true; // Flag to disable form
 
         const patientRef = doc(db, "patients", patientId);
         try {
-            await updateDoc(patientRef, {
-                ...patientData,
-                status: newStatus
-            });
+            await updateDoc(patientRef, finalPatientData);
             toast({ title: 'Success', description: 'Patient record updated successfully.' });
             fetchData(); 
         } catch (error) {
@@ -248,6 +263,21 @@ export default function DoctorPage() {
         }
     };
     
+     const handleMarkCompleted = async (patientId: string) => {
+        const patientRef = doc(db, 'patients', patientId);
+        try {
+            await updateDoc(patientRef, {
+                status: 'COMPLETED',
+                reviewPending: false
+            });
+            toast({ title: 'Success', description: 'Patient review completed.' });
+            fetchData();
+        } catch (error) {
+            console.error('Failed to mark as completed:', error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not update patient status.' });
+        }
+    };
+
     const initializeNotes = (patient: Patient) => {
       if (!patientNotes[patient.id]) {
         setPatientNotes(prev => ({
@@ -256,7 +286,7 @@ export default function DoctorPage() {
             pharmacy: patient.pharmacy || false,
             labTests: patient.labTests || null,
             prescriptionImages: patient.prescriptionImages || [null, null],
-            radiology: patient.radiology || null,
+            radiology: patient.radiology || { tests: [], plan: null },
             medicalAdmission: patient.medicalAdmission || null,
             surgicalAdmission: patient.surgicalAdmission || null,
             status: patient.status
@@ -376,13 +406,24 @@ export default function DoctorPage() {
                                                                         <div className="flex items-center gap-2">
                                                                             <User className="h-4 w-4 text-muted-foreground"/>
                                                                             <span>{patient.patientName} ({patient.umrno})</span>
-                                                                            {patient.status === 'COMPLETED' && <Badge variant="secondary" className="bg-green-100 text-green-800">Completed</Badge>}
-                                                                            {patient.status === 'PENDING' && <Badge variant="destructive">Pending</Badge>}
+                                                                            {patient.status === 'COMPLETED' && !patient.reviewPending && <Badge variant="secondary" className="bg-green-100 text-green-800">Completed</Badge>}
+                                                                            {patient.status === 'PENDING' && patient.reviewPending && <Badge variant="destructive">Review Pending</Badge>}
+                                                                            {patient.status === 'PENDING' && !patient.reviewPending && <Badge variant="destructive">Pending</Badge>}
                                                                         </div>
                                                                         <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'}>{patient.appointmentType}</Badge>
                                                                     </div>
                                                                 </AccordionTrigger>
                                                                 <AccordionContent className="p-4 border-t bg-secondary/20">
+                                                                    {patient.status === 'PENDING' && patient.reviewPending ? (
+                                                                         <div className="flex flex-col items-center justify-center gap-4 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                                                                            <AlertTriangle className="h-8 w-8 text-amber-500" />
+                                                                            <h3 className="text-lg font-semibold">Review Required</h3>
+                                                                            <p className="text-sm text-muted-foreground text-center">Lab/Radiology results are in. Please review and complete the consultation.</p>
+                                                                            <Button size="sm" onClick={() => handleMarkCompleted(patient.id)}>
+                                                                                <CheckCircle2 className="mr-2 h-4 w-4" /> Mark as Completed
+                                                                            </Button>
+                                                                        </div>
+                                                                    ) : (
                                                                     <div className="space-y-6">
                                                                         
                                                                         {/* Prescription */}
@@ -401,13 +442,13 @@ export default function DoctorPage() {
                                                                                                             <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setPreviewImage(patientNotes[patient.id]?.prescriptionImages?.[slot] ?? null)}> <Eye className="h-4 w-4" /> </Button>
                                                                                                         </DialogTrigger>
                                                                                                     </Dialog>
-                                                                                                    <Button variant="destructive" size="icon" className="h-8 w-8" disabled={patient.status === 'COMPLETED'} onClick={() => handlePhotoChange(patient.id, slot as 0 | 1, null)}>X</Button>
+                                                                                                    <Button variant="destructive" size="icon" className="h-8 w-8" disabled={patient.doctorHasSaved} onClick={() => handlePhotoChange(patient.id, slot as 0 | 1, null)}>X</Button>
                                                                                                 </div>
                                                                                             </div>
                                                                                          ) : (
                                                                                             <div className="flex gap-2 items-center">
-                                                                                                <Button variant="outline" size="sm" onClick={() => openCameraForPatient(patient.id, slot as 0 | 1)} disabled={patient.status === 'COMPLETED'}><Camera className="mr-2 h-4 w-4"/> Camera</Button>
-                                                                                                <Button asChild variant="outline" size="sm" disabled={patient.status === 'COMPLETED'}>
+                                                                                                <Button variant="outline" size="sm" onClick={() => openCameraForPatient(patient.id, slot as 0 | 1)} disabled={patient.doctorHasSaved}><Camera className="mr-2 h-4 w-4"/> Camera</Button>
+                                                                                                <Button asChild variant="outline" size="sm" disabled={patient.doctorHasSaved}>
                                                                                                     <Label htmlFor={`file-upload-${patient.id}-${slot}`}><Upload className="mr-2 h-4 w-4" /> File
                                                                                                     <input id={`file-upload-${patient.id}-${slot}`} type="file" accept="image/*" className="sr-only" onChange={(e) => handleFileSelect(e, patient.id, slot as 0 | 1)} />
                                                                                                     </Label>
@@ -426,25 +467,102 @@ export default function DoctorPage() {
                                                                                     id={`${patient.id}-pharmacy`} 
                                                                                     checked={patientNotes[patient.id]?.pharmacy}
                                                                                     onCheckedChange={(checked) => handleNoteChange(patient.id, 'pharmacy', !!checked)}
-                                                                                    disabled={patient.status === 'COMPLETED'}
+                                                                                    disabled={patient.doctorHasSaved}
                                                                                 />
                                                                                 <Label htmlFor={`${patient.id}-pharmacy`} className="text-sm font-semibold flex items-center gap-2"><Pill className="h-4 w-4" /> Issue from Pharmacy</Label>
                                                                             </div>
                                                                         </div>
                                                                         
+                                                                        {/* Lab Tests */}
+                                                                         <div className="space-y-3">
+                                                                             <Label className="font-semibold flex items-center gap-2"><FlaskConical className="h-4 w-4" /> Lab Tests</Label>
+                                                                             <div className="flex items-center gap-2">
+                                                                                  <Checkbox 
+                                                                                        id={`${patient.id}-labTests`} 
+                                                                                        checked={!!patientNotes[patient.id]?.labTests}
+                                                                                        onCheckedChange={(checked) => handleNoteChange(patient.id, 'labTests', checked ? { status: 'IMMEDIATE', date: null} : null)}
+                                                                                        disabled={patient.doctorHasSaved}
+                                                                                    />
+                                                                                    <Label htmlFor={`${patient.id}-labTests`} className="text-sm font-normal">Requires Lab Tests</Label>
+                                                                             </div>
+                                                                        </div>
+
+                                                                         {/* Radiology */}
+                                                                         <div className="space-y-3">
+                                                                                <Label className="font-semibold flex items-center gap-2"><Atom className="h-4 w-4" /> Radiology</Label>
+                                                                                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                                                                                    {RADIOLOGY_TESTS.map(test => (
+                                                                                        <div key={test} className="flex items-center gap-2">
+                                                                                            <Checkbox 
+                                                                                                id={`${patient.id}-radiology-${test}`} 
+                                                                                                checked={(patientNotes[patient.id]?.radiology?.tests || []).includes(test)}
+                                                                                                onCheckedChange={(checked) => handleRadiologyTestChange(patient.id, test, !!checked)}
+                                                                                                disabled={patient.doctorHasSaved}
+                                                                                            />
+                                                                                            <Label htmlFor={`${patient.id}-radiology-${test}`} className="text-sm font-normal">{test}</Label>
+                                                                                        </div>
+                                                                                    ))}
+                                                                                </div>
+                                                                                {((patientNotes[patient.id]?.radiology?.tests || []).length > 0) && (
+                                                                                    <div className="pt-2">
+                                                                                        <RadioGroup
+                                                                                            value={(patientNotes[patient.id]?.radiology?.plan as any)?.status || 'IMMEDIATE'}
+                                                                                            onValueChange={(value) => handlePlanChange(patient.id, 'radiology', 'status', value as 'IMMEDIATE' | 'PLANNED')}
+                                                                                            className="flex gap-4"
+                                                                                            disabled={patient.doctorHasSaved}
+                                                                                        >
+                                                                                            <div className="flex items-center space-x-2">
+                                                                                                <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-radiology-immediate`} />
+                                                                                                <Label htmlFor={`${patient.id}-radiology-immediate`}>Immediate</Label>
+                                                                                            </div>
+                                                                                            <div className="flex items-center space-x-2">
+                                                                                                <RadioGroupItem value="PLANNED" id={`${patient.id}-radiology-planned`} />
+                                                                                                <Label htmlFor={`${patient.id}-radiology-planned`}>Planned</Label>
+                                                                                            </div>
+                                                                                        </RadioGroup>
+                                                                                        {(patientNotes[patient.id]?.radiology?.plan as any)?.status === 'PLANNED' && (
+                                                                                            <Popover>
+                                                                                                <PopoverTrigger asChild>
+                                                                                                    <Button
+                                                                                                        variant={"outline"}
+                                                                                                        className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(patientNotes[patient.id]?.radiology as any)?.plan?.date && "text-muted-foreground")}
+                                                                                                        disabled={patient.doctorHasSaved}
+                                                                                                    >
+                                                                                                        {(patientNotes[patient.id]?.radiology as any)?.plan?.date ? (
+                                                                                                            format(new Date((patientNotes[patient.id]?.radiology as any)?.plan?.date as any), "PPP")
+                                                                                                        ) : (
+                                                                                                            <span>Pick a date</span>
+                                                                                                        )}
+                                                                                                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                                                                                    </Button>
+                                                                                                </PopoverTrigger>
+                                                                                                <PopoverContent className="w-auto p-0" align="start">
+                                                                                                    <Calendar
+                                                                                                        mode="single"
+                                                                                                        selected={(patientNotes[patient.id]?.radiology as any)?.plan?.date ? new Date((patientNotes[patient.id]?.radiology as any)?.plan?.date as any) : undefined}
+                                                                                                        onSelect={(date) => handlePlanChange(patient.id, 'radiology', 'date', date)}
+                                                                                                        disabled={(date) => date < new Date() || patient.doctorHasSaved}
+                                                                                                        initialFocus
+                                                                                                    />
+                                                                                                </PopoverContent>
+                                                                                            </Popover>
+                                                                                        )}
+                                                                                    </div>
+                                                                                )}
+                                                                        </div>
+
+
                                                                         {[
-                                                                            { id: 'labTests', title: 'Lab Tests', icon: FlaskConical, field: 'labTests' as const },
-                                                                            { id: 'radiology', title: 'Radiology', icon: Atom, field: 'radiology' as const },
                                                                             { id: 'medicalAdmission', title: 'Medical Admission', icon: Hospital, field: 'medicalAdmission' as const },
                                                                             { id: 'surgicalAdmission', title: 'Surgical Admission', icon: Scissors, field: 'surgicalAdmission' as const },
                                                                         ].map(plan => (
                                                                             <div key={plan.id} className="space-y-3">
                                                                                 <Label className="font-semibold flex items-center gap-2"><plan.icon className="h-4 w-4" /> {plan.title}</Label>
                                                                                 <RadioGroup
-                                                                                    value={(patientNotes[patient.id]?.[plan.field] as any)?._ui_status || ''}
+                                                                                    value={(patientNotes[patient.id]?.[plan.field] as any)?.status || ''}
                                                                                     onValueChange={(value) => handlePlanChange(patient.id, plan.field, 'status', value as 'IMMEDIATE' | 'PLANNED')}
                                                                                     className="flex gap-4"
-                                                                                    disabled={patient.status === 'COMPLETED'}
+                                                                                    disabled={patient.doctorHasSaved}
                                                                                 >
                                                                                     <div className="flex items-center space-x-2">
                                                                                         <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-${plan.id}-immediate`} />
@@ -455,13 +573,13 @@ export default function DoctorPage() {
                                                                                         <Label htmlFor={`${patient.id}-${plan.id}-planned`}>Planned</Label>
                                                                                     </div>
                                                                                 </RadioGroup>
-                                                                                {(patientNotes[patient.id]?.[plan.field] as any)?._ui_status === 'PLANNED' && (
+                                                                                {(patientNotes[patient.id]?.[plan.field] as any)?.status === 'PLANNED' && (
                                                                                     <Popover>
                                                                                         <PopoverTrigger asChild>
                                                                                             <Button
                                                                                                 variant={"outline"}
                                                                                                 className={cn("w-[240px] pl-3 text-left font-normal", !(patientNotes[patient.id]?.[plan.field] as any)?.date && "text-muted-foreground")}
-                                                                                                disabled={patient.status === 'COMPLETED'}
+                                                                                                disabled={patient.doctorHasSaved}
                                                                                             >
                                                                                                 {(patientNotes[patient.id]?.[plan.field] as any)?.date ? (
                                                                                                     format(new Date((patientNotes[patient.id]?.[plan.field] as any)?.date as any), "PPP")
@@ -476,7 +594,7 @@ export default function DoctorPage() {
                                                                                                 mode="single"
                                                                                                 selected={(patientNotes[patient.id]?.[plan.field] as any)?.date ? new Date((patientNotes[patient.id]?.[plan.field] as any)?.date as any) : undefined}
                                                                                                 onSelect={(date) => handlePlanChange(patient.id, plan.field, 'date', date)}
-                                                                                                disabled={(date) => date < new Date() || patient.status === 'COMPLETED'}
+                                                                                                disabled={(date) => date < new Date() || patient.doctorHasSaved}
                                                                                                 initialFocus
                                                                                             />
                                                                                         </PopoverContent>
@@ -487,11 +605,12 @@ export default function DoctorPage() {
 
 
                                                                         <div className="flex justify-end">
-                                                                            <Button size="sm" onClick={() => handleSave(patient.id)} disabled={patient.status === 'COMPLETED'}>
+                                                                            <Button size="sm" onClick={() => handleSave(patient.id)} disabled={patient.doctorHasSaved}>
                                                                                 <CheckCircle2 className="mr-2 h-4 w-4" /> Save & Update Status
                                                                             </Button>
                                                                         </div>
                                                                     </div>
+                                                                    )}
                                                                 </AccordionContent>
                                                             </AccordionItem>
                                                             </Card>

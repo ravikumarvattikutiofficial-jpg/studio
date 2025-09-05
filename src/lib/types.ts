@@ -6,6 +6,11 @@ type Plan = {
   date: Timestamp | string | Date | null;
 };
 
+type RadiologyPlan = {
+  tests: string[];
+  plan: Plan | null;
+}
+
 export type Patient = {
   id: string;
   umrno: string;
@@ -16,12 +21,14 @@ export type Patient = {
   registeredAt: Timestamp | string;
   appointmentType: 'NEW' | 'REVIEW';
   status: 'PENDING' | 'COMPLETED';
+  reviewPending?: boolean;
+  doctorHasSaved?: boolean;
   
   // Fields for doctor's notes
   prescriptionImages?: (string | null)[]; // Array for two base64 encoded images
   pharmacy?: boolean;
   labTests?: Plan | null;
-  radiology?: Plan | null;
+  radiology?: RadiologyPlan | null;
   medicalAdmission?: Plan | null;
   surgicalAdmission?: Plan | null;
 };
