@@ -82,6 +82,8 @@ export default function DoctorPage() {
 
             const patientsByDoctor: Record<string, Patient[]> = {};
             allPatients.forEach(p => {
+                if(p.status === 'COMPLETED' && !p.reviewPending) return;
+                
                 const doctorName = p.doctorName.toUpperCase();
                 if (!patientsByDoctor[doctorName]) {
                     patientsByDoctor[doctorName] = [];
@@ -100,9 +102,8 @@ export default function DoctorPage() {
                     .map(d => {
                         const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.patientName));
                         doctorPatients.forEach(p => {
-                            if (p.status === 'COMPLETED' && !p.reviewPending) completedCount++;
-                            else if (p.status === 'PENDING' && p.reviewPending) reviewPendingCount++;
-                            else pendingCount++;
+                           if (p.status === 'PENDING' && p.reviewPending) reviewPendingCount++;
+                           else pendingCount++;
                         });
                         return {
                             ...d,
@@ -110,8 +111,12 @@ export default function DoctorPage() {
                         }
                     });
 
-                return { id: deptDoc.id, name: deptName, doctors: doctorsInDept, completedCount, pendingCount, reviewPendingCount };
-            }).filter(d => d.doctors.length > 0);
+                const allDeptPatients = doctorsInDept.flatMap(d => d.patients);
+                const totalCompleted = allPatients.filter(p => p.department.toUpperCase() === deptName && p.status === 'COMPLETED' && !p.reviewPending).length;
+
+
+                return { id: deptDoc.id, name: deptName, doctors: doctorsInDept, completedCount: totalCompleted, pendingCount, reviewPendingCount };
+            }).filter(d => d.doctors.length > 0 || d.completedCount > 0);
 
             setDepartments(depts);
         } catch (error) {
@@ -202,6 +207,15 @@ export default function DoctorPage() {
                     }
                 };
             }
+             if (field === 'labTests') {
+                return {
+                     ...prev,
+                    [patientId]: {
+                        ...prev[patientId],
+                        labTests: { plan: planObject }
+                    }
+                };
+            }
             
             return {
                 ...prev,
@@ -238,22 +252,17 @@ export default function DoctorPage() {
         const hasPendingAdmission = !!patientData?.medicalAdmission || !!patientData?.surgicalAdmission;
         
         let newStatus: 'COMPLETED' | 'PENDING' = 'COMPLETED';
-        let reviewPending = false;
         
         if (hasPendingLab || hasPendingRadiology || hasPendingAdmission) {
             newStatus = 'PENDING';
-            // reviewPending will be set to true by lab/radiology when they complete the test
-            
             if(hasPendingLab) finalPatientData.labTests = { ...patientData.labTests!, status: 'REQUESTED'};
             if(hasPendingRadiology) finalPatientData.radiology = { ...patientData.radiology!, plan: {...patientData.radiology!.plan!, status: 'REQUESTED'}};
             if(patientData?.medicalAdmission) finalPatientData.medicalAdmission = { ...patientData.medicalAdmission, status: 'REQUESTED'};
             if(patientData?.surgicalAdmission) finalPatientData.surgicalAdmission = { ...patientData.surgicalAdmission, status: 'REQUESTED'};
-
         }
         
         finalPatientData.status = newStatus;
-        finalPatientData.reviewPending = reviewPending;
-        finalPatientData.doctorHasSaved = true; // Flag to disable form
+        finalPatientData.doctorHasSaved = true;
 
         const patientRef = doc(db, "patients", patientId);
         try {
@@ -287,7 +296,7 @@ export default function DoctorPage() {
           ...prev,
           [patient.id]: {
             pharmacy: patient.pharmacy || false,
-            labTests: patient.labTests || null,
+            labTests: patient.labTests || { plan: null },
             prescriptionImages: patient.prescriptionImages || [null, null],
             radiology: patient.radiology || { tests: [], plan: null },
             medicalAdmission: patient.medicalAdmission || null,
@@ -376,7 +385,7 @@ export default function DoctorPage() {
             <Accordion type="single" collapsible className="w-full space-y-4">
                 {departments.map(dept => (
                      <Card key={dept.id}>
-                        <AccordionItem value={dept.id}>
+                        <AccordionItem value={dept.id} className="border-b-0">
                             <AccordionTrigger className="p-4 hover:no-underline hover:bg-secondary/50 rounded-t-lg text-lg">
                                 <div className="flex justify-between w-full items-center">
                                     <p className="font-semibold text-primary">{dept.name}</p>
@@ -391,7 +400,7 @@ export default function DoctorPage() {
                                 <Accordion type="multiple" className="w-full space-y-4">
                                     {dept.doctors.map(doctor => (
                                         <Card key={doctor.id}>
-                                            <AccordionItem value={doctor.id}>
+                                            <AccordionItem value={doctor.id} className="border-b-0">
                                                 <AccordionTrigger className="p-4 hover:no-underline hover:bg-secondary/50 rounded-t-lg">
                                                     <div className="flex justify-between w-full items-center">
                                                         <p className="font-semibold text-primary">{doctor.name}</p>
@@ -404,7 +413,7 @@ export default function DoctorPage() {
                                                             if (value) initializeNotes(patient);
                                                         }}>
                                                             <Card className="mb-4 shadow-sm" >
-                                                            <AccordionItem value={patient.id}>
+                                                            <AccordionItem value={patient.id} className="border-b-0">
                                                                 <AccordionTrigger className="p-3 hover:no-underline text-sm font-medium">
                                                                     <div className="flex items-center justify-between w-full">
                                                                         <div className="flex items-center gap-2">
@@ -483,12 +492,58 @@ export default function DoctorPage() {
                                                                              <div className="flex items-center gap-2">
                                                                                   <Checkbox 
                                                                                         id={`${patient.id}-labTests`} 
-                                                                                        checked={!!patientNotes[patient.id]?.labTests}
-                                                                                        onCheckedChange={(checked) => handleNoteChange(patient.id, 'labTests', checked ? { status: 'IMMEDIATE', date: null} : null)}
+                                                                                        checked={!!patientNotes[patient.id]?.labTests?.plan}
+                                                                                        onCheckedChange={(checked) => handleNoteChange(patient.id, 'labTests', checked ? { plan: { status: 'IMMEDIATE', date: null } } : { plan: null })}
                                                                                         disabled={patient.doctorHasSaved}
                                                                                     />
                                                                                     <Label htmlFor={`${patient.id}-labTests`} className="text-sm font-normal">Requires Lab Tests</Label>
                                                                              </div>
+                                                                             {!!patientNotes[patient.id]?.labTests?.plan && (
+                                                                                <div className="pt-2 pl-4">
+                                                                                    <RadioGroup
+                                                                                        value={(patientNotes[patient.id]?.labTests?.plan as any)?.status || 'IMMEDIATE'}
+                                                                                        onValueChange={(value) => handlePlanChange(patient.id, 'labTests', 'status', value as 'IMMEDIATE' | 'PLANNED')}
+                                                                                        className="flex gap-4"
+                                                                                        disabled={patient.doctorHasSaved}
+                                                                                    >
+                                                                                        <div className="flex items-center space-x-2">
+                                                                                            <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-lab-immediate`} />
+                                                                                            <Label htmlFor={`${patient.id}-lab-immediate`}>Immediate</Label>
+                                                                                        </div>
+                                                                                        <div className="flex items-center space-x-2">
+                                                                                            <RadioGroupItem value="PLANNED" id={`${patient.id}-lab-planned`} />
+                                                                                            <Label htmlFor={`${patient.id}-lab-planned`}>Planned</Label>
+                                                                                        </div>
+                                                                                    </RadioGroup>
+                                                                                    {(patientNotes[patient.id]?.labTests?.plan as any)?.status === 'PLANNED' && (
+                                                                                        <Popover>
+                                                                                            <PopoverTrigger asChild>
+                                                                                                <Button
+                                                                                                    variant={"outline"}
+                                                                                                    className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(patientNotes[patient.id]?.labTests as any)?.plan?.date && "text-muted-foreground")}
+                                                                                                    disabled={patient.doctorHasSaved}
+                                                                                                >
+                                                                                                    {(patientNotes[patient.id]?.labTests as any)?.plan?.date ? (
+                                                                                                        format(new Date((patientNotes[patient.id]?.labTests as any)?.plan?.date as any), "PPP")
+                                                                                                    ) : (
+                                                                                                        <span>Pick a date</span>
+                                                                                                    )}
+                                                                                                    <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                                                                                </Button>
+                                                                                            </PopoverTrigger>
+                                                                                            <PopoverContent className="w-auto p-0" align="start">
+                                                                                                <Calendar
+                                                                                                    mode="single"
+                                                                                                    selected={(patientNotes[patient.id]?.labTests as any)?.plan?.date ? new Date((patientNotes[patient.id]?.labTests as any)?.plan?.date as any) : undefined}
+                                                                                                    onSelect={(date) => handlePlanChange(patient.id, 'labTests', 'date', date)}
+                                                                                                    disabled={(date) => date < new Date() || patient.doctorHasSaved}
+                                                                                                    initialFocus
+                                                                                                />
+                                                                                            </PopoverContent>
+                                                                                        </Popover>
+                                                                                    )}
+                                                                                </div>
+                                                                            )}
                                                                         </div>
 
                                                                          {/* Radiology */}
@@ -508,7 +563,7 @@ export default function DoctorPage() {
                                                                                     ))}
                                                                                 </div>
                                                                                 {((patientNotes[patient.id]?.radiology?.tests || []).length > 0) && (
-                                                                                    <div className="pt-2">
+                                                                                    <div className="pt-2 pl-4">
                                                                                         <RadioGroup
                                                                                             value={(patientNotes[patient.id]?.radiology?.plan as any)?.status || 'IMMEDIATE'}
                                                                                             onValueChange={(value) => handlePlanChange(patient.id, 'radiology', 'status', value as 'IMMEDIATE' | 'PLANNED')}
@@ -562,8 +617,19 @@ export default function DoctorPage() {
                                                                         ].map(plan => (
                                                                             <div key={plan.id} className="space-y-3">
                                                                                 <Label className="font-semibold flex items-center gap-2"><plan.icon className="h-4 w-4" /> {plan.title}</Label>
+                                                                                 <div className="flex items-center gap-2">
+                                                                                     <Checkbox 
+                                                                                        id={`${patient.id}-${plan.field}`} 
+                                                                                        checked={!!patientNotes[patient.id]?.[plan.field]}
+                                                                                        onCheckedChange={(checked) => handleNoteChange(patient.id, plan.field, checked ? { status: 'IMMEDIATE', date: null} : null)}
+                                                                                        disabled={patient.doctorHasSaved}
+                                                                                    />
+                                                                                    <Label htmlFor={`${patient.id}-${plan.field}`} className="text-sm font-normal">Requires {plan.title}</Label>
+                                                                                 </div>
+                                                                                {!!patientNotes[patient.id]?.[plan.field] && (
+                                                                                <div className="pl-4">
                                                                                 <RadioGroup
-                                                                                    value={(patientNotes[patient.id]?.[plan.field] as any)?.status || ''}
+                                                                                    value={(patientNotes[patient.id]?.[plan.field] as any)?.status || 'IMMEDIATE'}
                                                                                     onValueChange={(value) => handlePlanChange(patient.id, plan.field, 'status', value as 'IMMEDIATE' | 'PLANNED')}
                                                                                     className="flex gap-4"
                                                                                     disabled={patient.doctorHasSaved}
@@ -582,7 +648,7 @@ export default function DoctorPage() {
                                                                                         <PopoverTrigger asChild>
                                                                                             <Button
                                                                                                 variant={"outline"}
-                                                                                                className={cn("w-[240px] pl-3 text-left font-normal", !(patientNotes[patient.id]?.[plan.field] as any)?.date && "text-muted-foreground")}
+                                                                                                className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(patientNotes[patient.id]?.[plan.field] as any)?.date && "text-muted-foreground")}
                                                                                                 disabled={patient.doctorHasSaved}
                                                                                             >
                                                                                                 {(patientNotes[patient.id]?.[plan.field] as any)?.date ? (
@@ -603,6 +669,8 @@ export default function DoctorPage() {
                                                                                             />
                                                                                         </PopoverContent>
                                                                                     </Popover>
+                                                                                )}
+                                                                                </div>
                                                                                 )}
                                                                             </div>
                                                                         ))}
@@ -666,3 +734,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
