@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, updateDoc, Timestamp, orderBy } from 'firebase/firestore';
 import type { Patient } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,20 +34,22 @@ export default function LabPage() {
             const todayStart = Timestamp.fromDate(startOfDay(new Date()));
             const todayEnd = Timestamp.fromDate(endOfDay(new Date()));
 
+            // Simplified query to fetch all patients for the day, then filter client-side
             const q = query(
                 collection(db, "patients"),
                 where("registeredAt", ">=", todayStart),
-                where("registeredAt", "<=", todayEnd),
-                where("labTests", "!=", null)
+                where("registeredAt", "<=", todayEnd)
             );
             const querySnapshot = await getDocs(q);
             const requests = querySnapshot.docs
                 .map(doc => ({ id: doc.id, ...doc.data() } as Patient))
+                .filter(patient => patient.labTests) // Filter for lab tests on the client
                 .sort((a,b) => (a.registeredAt as any) - (b.registeredAt as any));
+            
             setLabRequests(requests);
         } catch (error) {
             console.error("Error fetching lab requests:", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'Failed to fetch lab requests. You may need to create a Firestore index.' });
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to fetch lab requests.' });
         } finally {
             setIsLoading(false);
         }
@@ -64,6 +66,8 @@ export default function LabPage() {
                 'labTests.status': newStatus
             };
             if (newStatus === 'COMPLETED') {
+                // Also update the main patient status to require doctor review
+                updates.status = 'PENDING';
                 updates.reviewPending = true;
             }
             await updateDoc(patientRef, updates);
