@@ -82,8 +82,6 @@ export default function DoctorPage() {
 
             const patientsByDoctor: Record<string, Patient[]> = {};
             allPatients.forEach(p => {
-                if(p.status === 'COMPLETED' && !p.reviewPending) return;
-                
                 const doctorName = p.doctorName.toUpperCase();
                 if (!patientsByDoctor[doctorName]) {
                     patientsByDoctor[doctorName] = [];
@@ -103,7 +101,7 @@ export default function DoctorPage() {
                         const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.patientName));
                         doctorPatients.forEach(p => {
                            if (p.status === 'PENDING' && p.reviewPending) reviewPendingCount++;
-                           else pendingCount++;
+                           else if (p.status === 'PENDING') pendingCount++;
                         });
                         return {
                             ...d,
@@ -112,10 +110,11 @@ export default function DoctorPage() {
                     });
 
                 const allDeptPatients = doctorsInDept.flatMap(d => d.patients);
-                const totalCompleted = allPatients.filter(p => p.department.toUpperCase() === deptName && p.status === 'COMPLETED' && !p.reviewPending).length;
+                const totalCompleted = allPatients.filter(p => p.department.toUpperCase() === deptName && p.status === 'COMPLETED').length;
 
+                completedCount = totalCompleted;
 
-                return { id: deptDoc.id, name: deptName, doctors: doctorsInDept, completedCount: totalCompleted, pendingCount, reviewPendingCount };
+                return { id: deptDoc.id, name: deptName, doctors: doctorsInDept, completedCount, pendingCount, reviewPendingCount };
             }).filter(d => d.doctors.length > 0 || d.completedCount > 0);
 
             setDepartments(depts);
@@ -247,7 +246,7 @@ export default function DoctorPage() {
         const patientData = patientNotes[patientId];
         let finalPatientData: Partial<Patient> = { ...patientData };
 
-        const hasPendingLab = !!patientData?.labTests;
+        const hasPendingLab = !!patientData?.labTests?.plan;
         const hasPendingRadiology = !!patientData?.radiology?.tests && patientData.radiology.tests.length > 0;
         const hasPendingAdmission = !!patientData?.medicalAdmission || !!patientData?.surgicalAdmission;
         
@@ -419,7 +418,7 @@ export default function DoctorPage() {
                                                                         <div className="flex items-center gap-2">
                                                                             <User className="h-4 w-4 text-muted-foreground"/>
                                                                             <span>{patient.patientName} ({patient.umrno})</span>
-                                                                            {patient.status === 'COMPLETED' && !patient.reviewPending && <Badge variant="secondary" className="bg-green-100 text-green-800">Completed</Badge>}
+                                                                            {patient.status === 'COMPLETED' && <Badge variant="secondary" className="bg-green-100 text-green-800">Completed</Badge>}
                                                                             {patient.status === 'PENDING' && patient.reviewPending && <Badge variant="destructive" className="bg-amber-100 text-amber-800">Review Pending</Badge>}
                                                                             {patient.status === 'PENDING' && !patient.reviewPending && <Badge variant="destructive">Pending</Badge>}
                                                                         </div>
@@ -435,6 +434,12 @@ export default function DoctorPage() {
                                                                             <Button size="sm" onClick={() => handleMarkCompleted(patient.id)}>
                                                                                 <CheckCircle2 className="mr-2 h-4 w-4" /> Mark as Completed
                                                                             </Button>
+                                                                        </div>
+                                                                    ) : patient.status === 'COMPLETED' ? (
+                                                                         <div className="flex flex-col items-center justify-center gap-4 p-4 bg-green-50 border border-green-200 rounded-lg">
+                                                                            <CheckCircle2 className="h-8 w-8 text-green-600" />
+                                                                            <h3 className="text-lg font-semibold">Consultation Completed</h3>
+                                                                            <p className="text-sm text-muted-foreground text-center">This patient's consultation for today is finished.</p>
                                                                         </div>
                                                                     ) : (
                                                                     <div className="space-y-6">
