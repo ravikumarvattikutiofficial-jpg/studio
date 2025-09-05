@@ -97,7 +97,7 @@ export default function DoctorPage() {
                 let reviewPendingCount = 0;
 
                 const doctorsInDept = allDoctors
-                    .filter(d => d.department.toUpperCase() === deptName && patientsByDoctor[d.name.toUpperCase()]?.length > 0)
+                    .filter(d => d.department.toUpperCase() === deptName)
                     .map(d => {
                         const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.patientName));
                         return {
@@ -107,7 +107,7 @@ export default function DoctorPage() {
                     });
 
                 const allDeptPatients = doctorsInDept.flatMap(d => d.patients);
-                allDeptPatients.forEach(p => {
+                 allDeptPatients.forEach(p => {
                     if (p.status === 'PENDING' && p.reviewPending) reviewPendingCount++;
                     else if (p.status === 'PENDING') pendingCount++;
                 });
@@ -354,8 +354,7 @@ export default function DoctorPage() {
             clearPhoto();
             setActivePhotoSlot(null);
         }
-    }
-
+    };
 
     if (isLoading) {
         return (
@@ -764,7 +763,7 @@ export default function DoctorPage() {
             {/* Image Preview Dialog */}
             <Dialog open={!!previewImage} onOpenChange={(open) => !open && setPreviewImage(null)}>
                 <DialogContent className="max-w-3xl">
-                    <DialogHeader><DialogTitle>Prescription Preview</DialogTitle></Header>
+                    <DialogHeader><DialogTitle>Prescription Preview</DialogTitle></DialogHeader>
                     {previewImage && <Image src={previewImage} alt="Prescription Preview" width={800} height={600} style={{ objectFit: 'contain', width: '100%', height: 'auto' }} />}
                 </DialogContent>
             </Dialog>
