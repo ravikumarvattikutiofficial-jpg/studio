@@ -2,9 +2,14 @@
 import { Timestamp } from 'firebase/firestore';
 
 type Plan = {
-  status: 'REQUESTED' | 'COMPLETED' | 'CANCELLED' | 'IMMEDIATE' | 'PLANNED';
+  status: 'REQUESTED' | 'COMPLETED' | 'CANCELLED' | 'IMMEDIATE' | 'PLANNED' | null;
   date: Timestamp | string | Date | null;
 };
+
+type LabPlan = {
+  status: 'REQUESTED' | 'COMPLETED' | 'CANCELLED' | null;
+  plan: Plan | null;
+}
 
 type RadiologyPlan = {
   tests: string[];
@@ -27,8 +32,8 @@ export type Patient = {
   // Fields for doctor's notes
   prescriptionImages?: (string | null)[]; // Array for two base64 encoded images
   pharmacy?: boolean;
-  labTests?: Plan | null;
+  labTests?: LabPlan | null;
   radiology?: RadiologyPlan | null;
   medicalAdmission?: Plan | null;
-  surgicalAdmission?: Plan | null;
+  surgicalAdmission?: Plan | not_existing;
 };

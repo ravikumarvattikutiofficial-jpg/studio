@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle } from "lucide-react";
+import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle, Info } from "lucide-react";
 import type { Patient } from '@/lib/types';
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 
 interface Doctor {
@@ -74,7 +75,7 @@ export default function DoctorPage() {
             const [deptSnapshot, doctorSnapshot, patientSnapshot] = await Promise.all([
                 getDocs(deptQuery),
                 getDocs(doctorQuery),
-                getDocs(patientQuery)
+                getDocs(patientSnapshot)
             ]);
             
             const allPatients = patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
@@ -99,10 +100,6 @@ export default function DoctorPage() {
                     .filter(d => d.department.toUpperCase() === deptName && patientsByDoctor[d.name.toUpperCase()]?.length > 0)
                     .map(d => {
                         const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.patientName));
-                        doctorPatients.forEach(p => {
-                           if (p.status === 'PENDING' && p.reviewPending) reviewPendingCount++;
-                           else if (p.status === 'PENDING') pendingCount++;
-                        });
                         return {
                             ...d,
                             patients: doctorPatients
@@ -110,9 +107,12 @@ export default function DoctorPage() {
                     });
 
                 const allDeptPatients = doctorsInDept.flatMap(d => d.patients);
-                const totalCompleted = allPatients.filter(p => p.department.toUpperCase() === deptName && p.status === 'COMPLETED').length;
+                allDeptPatients.forEach(p => {
+                    if (p.status === 'PENDING' && p.reviewPending) reviewPendingCount++;
+                    else if (p.status === 'PENDING') pendingCount++;
+                });
 
-                completedCount = totalCompleted;
+                completedCount = allDeptPatients.filter(p => p.status === 'COMPLETED').length;
 
                 return { id: deptDoc.id, name: deptName, doctors: doctorsInDept, completedCount, pendingCount, reviewPendingCount };
             }).filter(d => d.doctors.length > 0 || d.completedCount > 0);
@@ -183,6 +183,8 @@ export default function DoctorPage() {
             let planObject: any = {};
             if(field === 'radiology') {
                 planObject = (currentFieldData as Patient['radiology'])?.plan || { status: 'IMMEDIATE', date: null };
+            } else if (field === 'labTests' && (currentFieldData as Patient['labTests'])?.plan) {
+                 planObject = (currentFieldData as Patient['labTests'])!.plan;
             } else {
                  planObject = currentFieldData || { status: 'IMMEDIATE', date: null };
             }
@@ -207,11 +209,12 @@ export default function DoctorPage() {
                 };
             }
              if (field === 'labTests') {
+                 const currentLabTests = (prev[patientId]?.labTests || { plan: null });
                 return {
                      ...prev,
                     [patientId]: {
                         ...prev[patientId],
-                        labTests: { plan: planObject }
+                        labTests: { ...currentLabTests, plan: planObject }
                     }
                 };
             }
@@ -238,26 +241,26 @@ export default function DoctorPage() {
     }, [photo, clearPhoto, activePhotoSlot]);
 
     const handleSave = async (patientId: string) => {
-        if (!patientNotes[patientId]) {
+        const patientNotesForId = patientNotes[patientId];
+        if (!patientNotesForId) {
             toast({ variant: "destructive", title: "No Changes", description: "No changes to save."});
             return;
         }
 
-        const patientData = patientNotes[patientId];
-        let finalPatientData: Partial<Patient> = { ...patientData };
+        let finalPatientData: Partial<Patient> = { ...patientNotesForId };
 
-        const hasPendingLab = !!patientData?.labTests?.plan;
-        const hasPendingRadiology = !!patientData?.radiology?.tests && patientData.radiology.tests.length > 0;
-        const hasPendingAdmission = !!patientData?.medicalAdmission || !!patientData?.surgicalAdmission;
+        const hasPendingLab = !!finalPatientData?.labTests?.plan;
+        const hasPendingRadiology = !!finalPatientData?.radiology?.tests && finalPatientData.radiology.tests.length > 0;
+        const hasPendingAdmission = !!finalPatientData?.medicalAdmission || !!finalPatientData?.surgicalAdmission;
         
         let newStatus: 'COMPLETED' | 'PENDING' = 'COMPLETED';
         
         if (hasPendingLab || hasPendingRadiology || hasPendingAdmission) {
             newStatus = 'PENDING';
-            if(hasPendingLab) finalPatientData.labTests = { ...patientData.labTests!, status: 'REQUESTED'};
-            if(hasPendingRadiology) finalPatientData.radiology = { ...patientData.radiology!, plan: {...patientData.radiology!.plan!, status: 'REQUESTED'}};
-            if(patientData?.medicalAdmission) finalPatientData.medicalAdmission = { ...patientData.medicalAdmission, status: 'REQUESTED'};
-            if(patientData?.surgicalAdmission) finalPatientData.surgicalAdmission = { ...patientData.surgicalAdmission, status: 'REQUESTED'};
+            if(hasPendingLab) finalPatientData.labTests = { ...finalPatientData.labTests!, status: 'REQUESTED'};
+            if(hasPendingRadiology) finalPatientData.radiology = { ...finalPatientData.radiology!, plan: {...finalPatientData.radiology!.plan!, status: 'REQUESTED'}};
+            if(finalPatientData?.medicalAdmission) finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED'};
+            if(finalPatientData?.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED'};
         }
         
         finalPatientData.status = newStatus;
@@ -288,6 +291,25 @@ export default function DoctorPage() {
             toast({ variant: 'destructive', title: 'Error', description: 'Could not update patient status.' });
         }
     };
+    
+    const areAllTestsCompleted = (patient: Patient): { allDone: boolean; pendingTests: string[] } => {
+        const pendingTests: string[] = [];
+
+        if (patient.labTests?.status === 'REQUESTED') {
+            pendingTests.push('Lab Tests');
+        }
+        if (patient.radiology?.plan?.status === 'REQUESTED') {
+            pendingTests.push('Radiology');
+        }
+        if (patient.medicalAdmission?.status === 'REQUESTED') {
+            pendingTests.push('Medical Admission');
+        }
+        if (patient.surgicalAdmission?.status === 'REQUESTED') {
+            pendingTests.push('Surgical Admission');
+        }
+        
+        return { allDone: pendingTests.length === 0, pendingTests };
+    };
 
     const initializeNotes = (patient: Patient) => {
       if (!patientNotes[patient.id]) {
@@ -295,7 +317,7 @@ export default function DoctorPage() {
           ...prev,
           [patient.id]: {
             pharmacy: patient.pharmacy || false,
-            labTests: patient.labTests || { plan: null },
+            labTests: patient.labTests || { status: null, plan: null },
             prescriptionImages: patient.prescriptionImages || [null, null],
             radiology: patient.radiology || { tests: [], plan: null },
             medicalAdmission: patient.medicalAdmission || null,
@@ -426,16 +448,27 @@ export default function DoctorPage() {
                                                                     </div>
                                                                 </AccordionTrigger>
                                                                 <AccordionContent className="p-4 border-t bg-secondary/20">
-                                                                    {patient.status === 'PENDING' && patient.reviewPending ? (
+                                                                    {patient.status === 'PENDING' && patient.reviewPending ? (() => {
+                                                                         const { allDone, pendingTests } = areAllTestsCompleted(patient);
+                                                                         return (
                                                                          <div className="flex flex-col items-center justify-center gap-4 p-4 bg-amber-50 border border-amber-200 rounded-lg">
                                                                             <AlertTriangle className="h-8 w-8 text-amber-500" />
                                                                             <h3 className="text-lg font-semibold">Review Required</h3>
-                                                                            <p className="text-sm text-muted-foreground text-center">Lab/Radiology results are in. Please review and complete the consultation.</p>
-                                                                            <Button size="sm" onClick={() => handleMarkCompleted(patient.id)}>
+                                                                            {!allDone && (
+                                                                                <Alert variant="default" className="bg-white">
+                                                                                    <Info className="h-4 w-4" />
+                                                                                    <AlertTitle>Tests Pending</AlertTitle>
+                                                                                    <AlertDescription>
+                                                                                       Cannot complete consultation. Waiting for: {pendingTests.join(', ')}.
+                                                                                    </AlertDescription>
+                                                                                </Alert>
+                                                                            )}
+                                                                            <Button size="sm" onClick={() => handleMarkCompleted(patient.id)} disabled={!allDone}>
                                                                                 <CheckCircle2 className="mr-2 h-4 w-4" /> Mark as Completed
                                                                             </Button>
                                                                         </div>
-                                                                    ) : patient.status === 'COMPLETED' ? (
+                                                                        )
+                                                                    })() : patient.status === 'COMPLETED' ? (
                                                                          <div className="flex flex-col items-center justify-center gap-4 p-4 bg-green-50 border border-green-200 rounded-lg">
                                                                             <CheckCircle2 className="h-8 w-8 text-green-600" />
                                                                             <h3 className="text-lg font-semibold">Consultation Completed</h3>
@@ -498,7 +531,7 @@ export default function DoctorPage() {
                                                                                   <Checkbox 
                                                                                         id={`${patient.id}-labTests`} 
                                                                                         checked={!!patientNotes[patient.id]?.labTests?.plan}
-                                                                                        onCheckedChange={(checked) => handleNoteChange(patient.id, 'labTests', checked ? { plan: { status: 'IMMEDIATE', date: null } } : { plan: null })}
+                                                                                        onCheckedChange={(checked) => handleNoteChange(patient.id, 'labTests', checked ? { status: null, plan: { status: 'IMMEDIATE', date: null } } : { status: null, plan: null })}
                                                                                         disabled={patient.doctorHasSaved}
                                                                                     />
                                                                                     <Label htmlFor={`${patient.id}-labTests`} className="text-sm font-normal">Requires Lab Tests</Label>
@@ -731,7 +764,7 @@ export default function DoctorPage() {
             {/* Image Preview Dialog */}
             <Dialog open={!!previewImage} onOpenChange={(open) => !open && setPreviewImage(null)}>
                 <DialogContent className="max-w-3xl">
-                    <DialogHeader><DialogTitle>Prescription Preview</DialogTitle></DialogHeader>
+                    <DialogHeader><DialogTitle>Prescription Preview</DialogTitle></Header>
                     {previewImage && <Image src={previewImage} alt="Prescription Preview" width={800} height={600} style={{ objectFit: 'contain', width: '100%', height: 'auto' }} />}
                 </DialogContent>
             </Dialog>
