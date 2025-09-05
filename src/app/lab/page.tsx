@@ -8,7 +8,7 @@ import type { Patient } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, FlaskConical, CheckCircle, XCircle, User, Stethoscope, Clock } from 'lucide-react';
+import { Loader2, FlaskConical, CheckCircle, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   AlertDialog,
@@ -22,6 +22,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { format, startOfDay, endOfDay } from 'date-fns';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export default function LabPage() {
     const [labRequests, setLabRequests] = useState<Patient[]>([]);
@@ -34,7 +35,6 @@ export default function LabPage() {
             const todayStart = Timestamp.fromDate(startOfDay(new Date()));
             const todayEnd = Timestamp.fromDate(endOfDay(new Date()));
 
-            // Simplified query to fetch all patients for the day, then filter client-side
             const q = query(
                 collection(db, "patients"),
                 where("registeredAt", ">=", todayStart),
@@ -47,11 +47,10 @@ export default function LabPage() {
                     return { 
                         id: doc.id, 
                         ...data,
-                        // Correctly convert Timestamp to Date object
                         registeredAt: (data.registeredAt as Timestamp).toDate()
                     } as Patient;
                 })
-                .filter(patient => patient.labTests) // Filter for lab tests on the client
+                .filter(patient => patient.labTests)
                 .sort((a,b) => (a.registeredAt as any).getTime() - (b.registeredAt as any).getTime());
             
             setLabRequests(requests);
@@ -71,14 +70,10 @@ export default function LabPage() {
         const patientRef = doc(db, 'patients', patientId);
         try {
             const updates: any = {
-                'labTests.status': newStatus
+                'labTests.status': newStatus,
+                reviewPending: true
             };
             
-            // Only update review status if the test is completed
-            if (newStatus === 'COMPLETED') {
-                updates.reviewPending = true;
-            }
-
             await updateDoc(patientRef, updates);
 
             toast({
@@ -116,81 +111,82 @@ export default function LabPage() {
                 </CardHeader>
             </Card>
 
-            {labRequests.length === 0 ? (
-                <Card>
-                    <CardContent className="p-12 text-center text-muted-foreground">
-                        No lab requests for today yet.
-                    </CardContent>
-                </Card>
-            ) : (
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                    {labRequests.map(patient => (
-                        <Card key={patient.id} className="shadow-md">
-                            <CardHeader>
-                                <div className="flex items-center justify-between">
-                                    <CardTitle className="flex items-center justify-between text-lg">
-                                        <div className="flex items-center gap-2">
-                                            <User className="w-5 h-5 text-muted-foreground" />
-                                            <span>{patient.patientName}</span>
-                                        </div>
-                                    </CardTitle>
-                                    <Badge variant={
-                                      patient.labTests?.status === 'REQUESTED' ? 'destructive' : 
-                                      patient.labTests?.status === 'COMPLETED' ? 'default' : 'secondary'
-                                    }>
-                                      {patient.labTests?.status}
-                                    </Badge>
-                                </div>
-                                <CardDescription className="space-y-2 pt-2">
-                                    <div className='flex items-center gap-2'>
-                                      <Badge variant="outline" className="font-mono">{patient.umrno}</Badge>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <Stethoscope className="w-4 h-4" /> Dr. {patient.doctorName}
-                                    </div>
-                                    <div className="flex items-center gap-2 text-xs">
-                                        <Clock className="w-4 h-4" /> {format(patient.registeredAt as Date, 'p')}
-                                    </div>
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="flex justify-end gap-2">
-                                <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                        <Button variant="outline" size="sm" disabled={patient.labTests?.status !== 'REQUESTED'}><XCircle className="mr-2" /> Cancel</Button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                        <AlertDialogHeader>
-                                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                            <AlertDialogDescription>This will cancel the lab request for {patient.patientName}. This action cannot be undone.</AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                            <AlertDialogCancel>Back</AlertDialogCancel>
-                                            <AlertDialogAction onClick={() => handleUpdateRequest(patient.id, 'CANCELLED')}>Confirm Cancel</AlertDialogAction>
-                                        </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                </AlertDialog>
-                                <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                        <Button size="sm" disabled={patient.labTests?.status !== 'REQUESTED'}><CheckCircle className="mr-2" /> Mark as Done</Button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                        <AlertDialogHeader>
-                                            <AlertDialogTitle>Confirm Completion</AlertDialogTitle>
-                                            <AlertDialogDescription>
-                                                This will mark the test as completed and send the patient back to Dr. {patient.doctorName} for review.
-                                            </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                            <AlertDialogCancel>Back</AlertDialogCancel>
-                                            <AlertDialogAction onClick={() => handleUpdateRequest(patient.id, 'COMPLETED')}>Confirm Done</AlertDialogAction>
-                                        </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                </AlertDialog>
-                            </CardContent>
-                        </Card>
-                    ))}
-                </div>
-            )}
+            <Card>
+                <CardContent className="p-0">
+                     {labRequests.length === 0 ? (
+                         <div className="p-12 text-center text-muted-foreground">
+                            No lab requests for today yet.
+                        </div>
+                    ) : (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>UMR No.</TableHead>
+                                    <TableHead>Patient Name</TableHead>
+                                    <TableHead>Requesting Doctor</TableHead>
+                                    <TableHead>Time</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {labRequests.map(patient => (
+                                    <TableRow key={patient.id}>
+                                        <TableCell className="font-medium">{patient.umrno}</TableCell>
+                                        <TableCell>{patient.patientName}</TableCell>
+                                        <TableCell>Dr. {patient.doctorName}</TableCell>
+                                        <TableCell>{format(patient.registeredAt as Date, 'p')}</TableCell>
+                                        <TableCell>
+                                            <Badge variant={
+                                              patient.labTests?.status === 'REQUESTED' ? 'destructive' : 
+                                              patient.labTests?.status === 'COMPLETED' ? 'default' : 'secondary'
+                                            }>
+                                              {patient.labTests?.status}
+                                            </Badge>
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <div className="flex justify-end gap-2">
+                                                <AlertDialog>
+                                                    <AlertDialogTrigger asChild>
+                                                        <Button variant="outline" size="sm" disabled={patient.labTests?.status !== 'REQUESTED'}><XCircle className="mr-2 h-4 w-4" /> Cancel</Button>
+                                                    </AlertDialogTrigger>
+                                                    <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                            <AlertDialogDescription>This will cancel the lab request for {patient.patientName}. This action cannot be undone.</AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                            <AlertDialogCancel>Back</AlertDialogCancel>
+                                                            <AlertDialogAction onClick={() => handleUpdateRequest(patient.id, 'CANCELLED')}>Confirm Cancel</AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
+                                                <AlertDialog>
+                                                    <AlertDialogTrigger asChild>
+                                                        <Button size="sm" disabled={patient.labTests?.status !== 'REQUESTED'}><CheckCircle className="mr-2 h-4 w-4" /> Mark as Done</Button>
+                                                    </AlertDialogTrigger>
+                                                    <AlertDialogContent>
+                                                        <AlertDialogHeader>
+                                                            <AlertDialogTitle>Confirm Completion</AlertDialogTitle>
+                                                            <AlertDialogDescription>
+                                                                This will mark the test as completed and send the patient back to Dr. {patient.doctorName} for review.
+                                                            </AlertDialogDescription>
+                                                        </AlertDialogHeader>
+                                                        <AlertDialogFooter>
+                                                            <AlertDialogCancel>Back</AlertDialogCancel>
+                                                            <AlertDialogAction onClick={() => handleUpdateRequest(patient.id, 'COMPLETED')}>Confirm Done</AlertDialogAction>
+                                                        </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    )}
+                </CardContent>
+            </Card>
         </div>
     );
 }
