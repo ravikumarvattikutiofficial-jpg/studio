@@ -11,7 +11,6 @@ import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
 import { collection, query, where, doc, updateDoc, Timestamp, getDocs, orderBy } from 'firebase/firestore';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -156,18 +155,50 @@ export default function DoctorPage() {
     ) => {
         setPatientNotes(prev => {
             const currentPlan = prev[patientId]?.[field] || { status: 'IMMEDIATE', date: null };
+            let updatedStatus: any = value;
+            if (subField === 'status' && (value === 'IMMEDIATE' || value === 'PLANNED')) {
+                updatedStatus = 'REQUESTED'; // Backend status
+            }
+
             const updatedPlan = {
                 ...currentPlan,
-                [subField]: value,
+                [subField]: subField === 'status' ? updatedStatus : value,
+                // Store the frontend-facing status separately if needed, or handle it in the UI
+                _ui_status: subField === 'status' ? value : currentPlan._ui_status,
                 ...(subField === 'status' && value === 'IMMEDIATE' && { date: null })
             };
-            return {
-                ...prev,
-                [patientId]: {
-                    ...prev[patientId],
-                    [field]: updatedPlan
+            
+             if (subField === 'status') {
+                if (value === 'IMMEDIATE' || value === 'PLANNED') {
+                    const planObject = {
+                        status: 'REQUESTED' as const,
+                        date: value === 'PLANNED' ? null : null,
+                         _ui_status: value
+                    };
+                    return {
+                        ...prev,
+                        [patientId]: {
+                            ...prev[patientId],
+                            [field]: planObject
+                        }
+                    };
                 }
-            };
+            }
+            if (subField === 'date') {
+                 const newPlan = {
+                    ...(prev[patientId]?.[field] || { status: 'REQUESTED', _ui_status: 'PLANNED'}),
+                    date: value
+                };
+                 return {
+                    ...prev,
+                    [patientId]: {
+                        ...prev[patientId],
+                        [field]: newPlan
+                    }
+                };
+            }
+            
+            return { ...prev };
         });
     };
     
@@ -189,11 +220,19 @@ export default function DoctorPage() {
         }
 
         const patientData = patientNotes[patientId];
+        
+        // Default to COMPLETED, but if any plan is requested, it becomes PENDING.
         let newStatus: 'COMPLETED' | 'PENDING' = 'COMPLETED';
 
-        if (patientData?.labTests?.status || patientData?.radiology?.status || patientData?.medicalAdmission?.status || patientData?.surgicalAdmission?.status ) {
+        if (patientData?.labTests?.status === 'REQUESTED' || patientData?.radiology?.status === 'REQUESTED' || patientData?.medicalAdmission?.status === 'REQUESTED' || patientData?.surgicalAdmission?.status === 'REQUESTED' ) {
             newStatus = 'PENDING';
+        } else if (
+            (patientData?.labTests?.status === 'COMPLETED' || patientData?.radiology?.status === 'COMPLETED') &&
+            patientData?.status !== 'COMPLETED' // Already marked as completed by Lab/Radiology
+        ) {
+            newStatus = 'PENDING'; // It's back for review, so it's pending for the doctor.
         }
+
 
         const patientRef = doc(db, "patients", patientId);
         try {
@@ -220,6 +259,7 @@ export default function DoctorPage() {
             radiology: patient.radiology || null,
             medicalAdmission: patient.medicalAdmission || null,
             surgicalAdmission: patient.surgicalAdmission || null,
+            status: patient.status
           }
         }))
       }
@@ -401,7 +441,7 @@ export default function DoctorPage() {
                                                                             <div key={plan.id} className="space-y-3">
                                                                                 <Label className="font-semibold flex items-center gap-2"><plan.icon className="h-4 w-4" /> {plan.title}</Label>
                                                                                 <RadioGroup
-                                                                                    value={patientNotes[patient.id]?.[plan.field]?.status || ''}
+                                                                                    value={(patientNotes[patient.id]?.[plan.field] as any)?._ui_status || ''}
                                                                                     onValueChange={(value) => handlePlanChange(patient.id, plan.field, 'status', value as 'IMMEDIATE' | 'PLANNED')}
                                                                                     className="flex gap-4"
                                                                                     disabled={patient.status === 'COMPLETED'}
@@ -415,16 +455,16 @@ export default function DoctorPage() {
                                                                                         <Label htmlFor={`${patient.id}-${plan.id}-planned`}>Planned</Label>
                                                                                     </div>
                                                                                 </RadioGroup>
-                                                                                {patientNotes[patient.id]?.[plan.field]?.status === 'PLANNED' && (
+                                                                                {(patientNotes[patient.id]?.[plan.field] as any)?._ui_status === 'PLANNED' && (
                                                                                     <Popover>
                                                                                         <PopoverTrigger asChild>
                                                                                             <Button
                                                                                                 variant={"outline"}
-                                                                                                className={cn("w-[240px] pl-3 text-left font-normal", !patientNotes[patient.id]?.[plan.field]?.date && "text-muted-foreground")}
+                                                                                                className={cn("w-[240px] pl-3 text-left font-normal", !(patientNotes[patient.id]?.[plan.field] as any)?.date && "text-muted-foreground")}
                                                                                                 disabled={patient.status === 'COMPLETED'}
                                                                                             >
-                                                                                                {patientNotes[patient.id]?.[plan.field]?.date ? (
-                                                                                                    format(new Date(patientNotes[patient.id]?.[plan.field]?.date as any), "PPP")
+                                                                                                {(patientNotes[patient.id]?.[plan.field] as any)?.date ? (
+                                                                                                    format(new Date((patientNotes[patient.id]?.[plan.field] as any)?.date as any), "PPP")
                                                                                                 ) : (
                                                                                                     <span>Pick a date</span>
                                                                                                 )}
@@ -434,7 +474,7 @@ export default function DoctorPage() {
                                                                                         <PopoverContent className="w-auto p-0" align="start">
                                                                                             <Calendar
                                                                                                 mode="single"
-                                                                                                selected={patientNotes[patient.id]?.[plan.field]?.date ? new Date(patientNotes[patient.id]?.[plan.field]?.date as any) : undefined}
+                                                                                                selected={(patientNotes[patient.id]?.[plan.field] as any)?.date ? new Date((patientNotes[patient.id]?.[plan.field] as any)?.date as any) : undefined}
                                                                                                 onSelect={(date) => handlePlanChange(patient.id, plan.field, 'date', date)}
                                                                                                 disabled={(date) => date < new Date() || patient.status === 'COMPLETED'}
                                                                                                 initialFocus
@@ -503,5 +543,3 @@ export default function DoctorPage() {
         </div>
     );
 }
-
-    

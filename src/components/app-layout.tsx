@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { ClipboardPlus, LayoutDashboard, Lock, Stethoscope, ShieldCheck } from 'lucide-react';
+import { ClipboardPlus, LayoutDashboard, Lock, Stethoscope, ShieldCheck, FlaskConical, Atom } from 'lucide-react';
 import {
   SidebarProvider,
   Sidebar,
@@ -23,6 +23,8 @@ import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 const menuItems = [
   { href: '/front-office', label: 'Front Office', icon: LayoutDashboard },
   { href: '/doctor', label: 'Doctor View', icon: Stethoscope },
+  { href: '/lab', label: 'Lab', icon: FlaskConical },
+  { href: '/radiology', label: 'Radiology', icon: Atom },
   { href: '/admin', label: 'Admin', icon: ShieldCheck },
 ];
 
@@ -70,7 +72,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <SidebarFooter>
             <div className="flex items-center gap-3 p-2 rounded-lg bg-sidebar-accent">
                 <Avatar>
-                    <AvatarImage src="https://picsum.photos/100" alt="User avatar" />
+                    <AvatarImage src="https://picsum.photos/100" alt="User avatar" data-ai-hint="profile avatar" />
                     <AvatarFallback>U</AvatarFallback>
                 </Avatar>
                 <div className="flex flex-col">

@@ -2,7 +2,7 @@
 import { Timestamp } from 'firebase/firestore';
 
 type Plan = {
-  status: 'IMMEDIATE' | 'PLANNED';
+  status: 'REQUESTED' | 'COMPLETED' | 'CANCELLED' | 'IMMEDIATE' | 'PLANNED';
   date: Timestamp | string | Date | null;
 };
 
@@ -25,5 +25,3 @@ export type Patient = {
   medicalAdmission?: Plan | null;
   surgicalAdmission?: Plan | null;
 };
-
-    
