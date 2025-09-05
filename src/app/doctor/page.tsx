@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle, Info } from "lucide-react";
+import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle, Info, ChevronRight } from "lucide-react";
 import type { Patient } from '@/lib/types';
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -734,16 +734,23 @@ export default function DoctorPage() {
                                     </div>
                                 </AccordionTrigger>
                                 <AccordionContent className="p-4 border-t bg-secondary/30">
-                                    <div className="space-y-4">
+                                    <Accordion type="single" collapsible className="w-full space-y-2">
                                         {dept.doctors.map(doctor => (
-                                            <div key={doctor.id}>
-                                                <h4 className="font-semibold text-sm mb-2 p-2 bg-secondary rounded-md">Dr. {doctor.name} ({doctor.patients.length})</h4>
-                                                <div className="space-y-2">
-                                                    {doctor.patients.map(patient => renderPatientDetails(patient))}
-                                                </div>
-                                            </div>
+                                            <AccordionItem value={doctor.id} key={doctor.id} className="border rounded-md bg-background">
+                                                <AccordionTrigger className="p-3 hover:no-underline text-sm font-semibold">
+                                                     <div className="flex justify-between items-center w-full">
+                                                        <span>Dr. {doctor.name}</span>
+                                                        <Badge variant="secondary">{doctor.patients.length} Patient{doctor.patients.length === 1 ? '' : 's'}</Badge>
+                                                     </div>
+                                                </AccordionTrigger>
+                                                <AccordionContent className="px-4 pt-2 border-t">
+                                                     <div className="space-y-2">
+                                                        {doctor.patients.map(patient => renderPatientDetails(patient))}
+                                                    </div>
+                                                </AccordionContent>
+                                            </AccordionItem>
                                         ))}
-                                    </div>
+                                    </Accordion>
                                 </AccordionContent>
                             </AccordionItem>
                         </Card>
@@ -785,3 +792,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
