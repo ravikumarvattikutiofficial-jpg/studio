@@ -3,12 +3,12 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, doc, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, updateDoc, Timestamp } from 'firebase/firestore';
 import type { Patient } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, FlaskConical, CheckCircle, XCircle, User, Stethoscope } from 'lucide-react';
+import { Loader2, FlaskConical, CheckCircle, XCircle, User, Stethoscope, Clock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   AlertDialog,
@@ -21,6 +21,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { format, startOfDay, endOfDay } from 'date-fns';
 
 export default function LabPage() {
     const [labRequests, setLabRequests] = useState<Patient[]>([]);
@@ -30,9 +31,14 @@ export default function LabPage() {
     const fetchLabRequests = useCallback(async () => {
         setIsLoading(true);
         try {
+            const todayStart = Timestamp.fromDate(startOfDay(new Date()));
+            const todayEnd = Timestamp.fromDate(endOfDay(new Date()));
+
             const q = query(
                 collection(db, "patients"),
-                where("labTests.status", "==", "REQUESTED")
+                where("registeredAt", ">=", todayStart),
+                where("registeredAt", "<=", todayEnd),
+                where("labTests", "!=", null)
             );
             const querySnapshot = await getDocs(q);
             const requests = querySnapshot.docs
@@ -41,7 +47,7 @@ export default function LabPage() {
             setLabRequests(requests);
         } catch (error) {
             console.error("Error fetching lab requests:", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'Failed to fetch lab requests.' });
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to fetch lab requests. You may need to create a Firestore index.' });
         } finally {
             setIsLoading(false);
         }
@@ -58,7 +64,7 @@ export default function LabPage() {
                 'labTests.status': newStatus
             };
             if (newStatus === 'COMPLETED') {
-                updates.status = 'PENDING';
+                updates.reviewPending = true;
             }
             await updateDoc(patientRef, updates);
 
@@ -77,7 +83,7 @@ export default function LabPage() {
         return (
             <div className="flex flex-col items-center justify-center gap-4 py-16 text-muted-foreground">
                 <Loader2 className="w-10 h-10 animate-spin text-primary" />
-                <p>Loading pending lab requests...</p>
+                <p>Loading today's lab requests...</p>
             </div>
         );
     }
@@ -88,11 +94,11 @@ export default function LabPage() {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-3 text-xl font-headline">
                         <FlaskConical className="w-7 h-7 text-primary" />
-                        Pending Lab Tests
+                        Today's Lab Tests
                     </CardTitle>
                     <CardDescription>
-                        Manage incoming lab test requests from doctors. Mark as done or cancel.
-                        <Badge className="ml-3">Total Pending: {labRequests.length}</Badge>
+                        Manage all lab test requests for today. Mark as done or cancel.
+                        <Badge className="ml-3">Total Requests Today: {labRequests.length}</Badge>
                     </CardDescription>
                 </CardHeader>
             </Card>
@@ -100,7 +106,7 @@ export default function LabPage() {
             {labRequests.length === 0 ? (
                 <Card>
                     <CardContent className="p-12 text-center text-muted-foreground">
-                        No pending lab requests.
+                        No lab requests for today yet.
                     </CardContent>
                 </Card>
             ) : (
@@ -108,21 +114,36 @@ export default function LabPage() {
                     {labRequests.map(patient => (
                         <Card key={patient.id} className="shadow-md">
                             <CardHeader>
-                                <CardTitle className="flex items-center justify-between text-lg">
-                                    <div className="flex items-center gap-2">
-                                        <User className="w-5 h-5 text-muted-foreground" />
-                                        <span>{patient.patientName}</span>
+                                <div className="flex items-center justify-between">
+                                    <CardTitle className="flex items-center justify-between text-lg">
+                                        <div className="flex items-center gap-2">
+                                            <User className="w-5 h-5 text-muted-foreground" />
+                                            <span>{patient.patientName}</span>
+                                        </div>
+                                    </CardTitle>
+                                    <Badge variant={
+                                      patient.labTests?.status === 'REQUESTED' ? 'destructive' : 
+                                      patient.labTests?.status === 'COMPLETED' ? 'default' : 'secondary'
+                                    }>
+                                      {patient.labTests?.status}
+                                    </Badge>
+                                </div>
+                                <CardDescription className="space-y-2 pt-2">
+                                    <div className='flex items-center gap-2'>
+                                      <Badge variant="outline" className="font-mono">{patient.umrno}</Badge>
                                     </div>
-                                    <Badge variant="outline">{patient.umrno}</Badge>
-                                </CardTitle>
-                                <CardDescription className="flex items-center gap-2 pt-2">
-                                    <Stethoscope className="w-4 h-4" /> Ordered by Dr. {patient.doctorName}
+                                    <div className="flex items-center gap-2">
+                                        <Stethoscope className="w-4 h-4" /> Dr. {patient.doctorName}
+                                    </div>
+                                    <div className="flex items-center gap-2 text-xs">
+                                        <Clock className="w-4 h-4" /> {format(new Date(patient.registeredAt as string), 'p')}
+                                    </div>
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="flex justify-end gap-2">
                                 <AlertDialog>
                                     <AlertDialogTrigger asChild>
-                                        <Button variant="outline" size="sm"><XCircle className="mr-2" /> Cancel</Button>
+                                        <Button variant="outline" size="sm" disabled={patient.labTests?.status !== 'REQUESTED'}><XCircle className="mr-2" /> Cancel</Button>
                                     </AlertDialogTrigger>
                                     <AlertDialogContent>
                                         <AlertDialogHeader>
@@ -137,7 +158,7 @@ export default function LabPage() {
                                 </AlertDialog>
                                 <AlertDialog>
                                     <AlertDialogTrigger asChild>
-                                        <Button size="sm"><CheckCircle className="mr-2" /> Mark as Done</Button>
+                                        <Button size="sm" disabled={patient.labTests?.status !== 'REQUESTED'}><CheckCircle className="mr-2" /> Mark as Done</Button>
                                     </AlertDialogTrigger>
                                     <AlertDialogContent>
                                         <AlertDialogHeader>
