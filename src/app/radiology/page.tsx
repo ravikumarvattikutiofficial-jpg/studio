@@ -3,12 +3,12 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, doc, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, updateDoc, Timestamp, orderBy } from 'firebase/firestore';
 import type { Patient } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Atom, CheckCircle, XCircle, User, Stethoscope } from 'lucide-react';
+import { Loader2, Atom, CheckCircle, XCircle, User, Stethoscope, Clock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   AlertDialog,
@@ -21,6 +21,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { format, startOfDay, endOfDay } from 'date-fns';
 
 export default function RadiologyPage() {
     const [radiologyRequests, setRadiologyRequests] = useState<Patient[]>([]);
@@ -30,18 +31,31 @@ export default function RadiologyPage() {
     const fetchRadiologyRequests = useCallback(async () => {
         setIsLoading(true);
         try {
+            const todayStart = Timestamp.fromDate(startOfDay(new Date()));
+            const todayEnd = Timestamp.fromDate(endOfDay(new Date()));
+
             const q = query(
                 collection(db, "patients"),
-                where("radiology.status", "==", "REQUESTED")
+                where("registeredAt", ">=", todayStart),
+                where("registeredAt", "<=", todayEnd)
             );
             const querySnapshot = await getDocs(q);
             const requests = querySnapshot.docs
-                .map(doc => ({ id: doc.id, ...doc.data() } as Patient))
-                .sort((a,b) => (a.registeredAt as any) - (b.registeredAt as any));
+                .map(doc => {
+                    const data = doc.data();
+                    return { 
+                        id: doc.id, 
+                        ...data,
+                        registeredAt: (data.registeredAt as Timestamp).toDate()
+                    } as Patient;
+                })
+                .filter(patient => patient.radiology && patient.radiology.tests.length > 0)
+                .sort((a,b) => (a.registeredAt as any).getTime() - (b.registeredAt as any).getTime());
+            
             setRadiologyRequests(requests);
         } catch (error) {
             console.error("Error fetching radiology requests:", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'Failed to fetch radiology requests.' });
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to fetch radiology requests. You might need to create a Firestore index.' });
         } finally {
             setIsLoading(false);
         }
@@ -55,11 +69,13 @@ export default function RadiologyPage() {
         const patientRef = doc(db, 'patients', patientId);
         try {
             const updates: any = {
-                'radiology.status': newStatus
+                'radiology.plan.status': newStatus
             };
+            
             if (newStatus === 'COMPLETED') {
-                updates.status = 'PENDING';
+                updates.reviewPending = true;
             }
+
             await updateDoc(patientRef, updates);
 
             toast({
@@ -77,7 +93,7 @@ export default function RadiologyPage() {
         return (
             <div className="flex flex-col items-center justify-center gap-4 py-16 text-muted-foreground">
                 <Loader2 className="w-10 h-10 animate-spin text-primary" />
-                <p>Loading pending radiology requests...</p>
+                <p>Loading today's radiology requests...</p>
             </div>
         );
     }
@@ -88,11 +104,11 @@ export default function RadiologyPage() {
                 <CardHeader>
                     <CardTitle className="flex items-center gap-3 text-xl font-headline">
                         <Atom className="w-7 h-7 text-primary" />
-                        Pending Radiology Tests
+                        Today's Radiology Tests
                     </CardTitle>
                     <CardDescription>
-                        Manage incoming radiology test requests from doctors. Mark as done or cancel.
-                        <Badge className="ml-3">Total Pending: {radiologyRequests.length}</Badge>
+                        Manage all radiology test requests for today. Mark as done or cancel.
+                        <Badge className="ml-3">Total Requests Today: {radiologyRequests.length}</Badge>
                     </CardDescription>
                 </CardHeader>
             </Card>
@@ -100,7 +116,7 @@ export default function RadiologyPage() {
             {radiologyRequests.length === 0 ? (
                 <Card>
                     <CardContent className="p-12 text-center text-muted-foreground">
-                        No pending radiology requests.
+                        No radiology requests for today yet.
                     </CardContent>
                 </Card>
             ) : (
@@ -108,21 +124,44 @@ export default function RadiologyPage() {
                     {radiologyRequests.map(patient => (
                         <Card key={patient.id} className="shadow-md">
                             <CardHeader>
-                                <CardTitle className="flex items-center justify-between text-lg">
-                                    <div className="flex items-center gap-2">
-                                        <User className="w-5 h-5 text-muted-foreground" />
-                                        <span>{patient.patientName}</span>
+                                <div className="flex items-center justify-between">
+                                    <CardTitle className="flex items-center justify-between text-lg">
+                                        <div className="flex items-center gap-2">
+                                            <User className="w-5 h-5 text-muted-foreground" />
+                                            <span>{patient.patientName}</span>
+                                        </div>
+                                    </CardTitle>
+                                    <Badge variant={
+                                      patient.radiology?.plan?.status === 'REQUESTED' ? 'destructive' : 
+                                      patient.radiology?.plan?.status === 'COMPLETED' ? 'default' : 'secondary'
+                                    }>
+                                      {patient.radiology?.plan?.status}
+                                    </Badge>
+                                </div>
+                                <CardDescription className="space-y-2 pt-2">
+                                    <div className='flex items-center gap-2'>
+                                      <Badge variant="outline" className="font-mono">{patient.umrno}</Badge>
                                     </div>
-                                    <Badge variant="outline">{patient.umrno}</Badge>
-                                </CardTitle>
-                                <CardDescription className="flex items-center gap-2 pt-2">
-                                    <Stethoscope className="w-4 h-4" /> Ordered by Dr. {patient.doctorName}
+                                    <div className="flex items-center gap-2">
+                                        <Stethoscope className="w-4 h-4" /> Dr. {patient.doctorName}
+                                    </div>
+                                    <div className="flex items-center gap-2 text-xs">
+                                        <Clock className="w-4 h-4" /> {format(patient.registeredAt as Date, 'p')}
+                                    </div>
+                                     <div className="pt-2">
+                                        <h4 className="font-semibold text-foreground">Tests Ordered:</h4>
+                                        <div className="flex flex-wrap gap-1 mt-1">
+                                            {patient.radiology?.tests.map(test => (
+                                                <Badge key={test} variant="secondary">{test}</Badge>
+                                            ))}
+                                        </div>
+                                    </div>
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="flex justify-end gap-2">
                                 <AlertDialog>
                                     <AlertDialogTrigger asChild>
-                                        <Button variant="outline" size="sm"><XCircle className="mr-2" /> Cancel</Button>
+                                        <Button variant="outline" size="sm" disabled={patient.radiology?.plan?.status !== 'REQUESTED'}><XCircle className="mr-2" /> Cancel</Button>
                                     </AlertDialogTrigger>
                                     <AlertDialogContent>
                                         <AlertDialogHeader>
@@ -137,7 +176,7 @@ export default function RadiologyPage() {
                                 </AlertDialog>
                                 <AlertDialog>
                                     <AlertDialogTrigger asChild>
-                                        <Button size="sm"><CheckCircle className="mr-2" /> Mark as Done</Button>
+                                        <Button size="sm" disabled={patient.radiology?.plan?.status !== 'REQUESTED'}><CheckCircle className="mr-2" /> Mark as Done</Button>
                                     </AlertDialogTrigger>
                                     <AlertDialogContent>
                                         <AlertDialogHeader>

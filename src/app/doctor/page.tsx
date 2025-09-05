@@ -36,6 +36,7 @@ interface Department {
     doctors: Doctor[];
     completedCount: number;
     pendingCount: number;
+    reviewPendingCount: number;
 }
 
 const RADIOLOGY_TESTS = ["CT", "X-RAY", "PET-CT", "MRI", "ULTRASOUND"];
@@ -92,6 +93,7 @@ export default function DoctorPage() {
                 const deptName = deptDoc.data().name.toUpperCase();
                 let completedCount = 0;
                 let pendingCount = 0;
+                let reviewPendingCount = 0;
 
                 const doctorsInDept = allDoctors
                     .filter(d => d.department.toUpperCase() === deptName && patientsByDoctor[d.name.toUpperCase()]?.length > 0)
@@ -99,6 +101,7 @@ export default function DoctorPage() {
                         const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.patientName));
                         doctorPatients.forEach(p => {
                             if (p.status === 'COMPLETED' && !p.reviewPending) completedCount++;
+                            else if (p.status === 'PENDING' && p.reviewPending) reviewPendingCount++;
                             else pendingCount++;
                         });
                         return {
@@ -107,7 +110,7 @@ export default function DoctorPage() {
                         }
                     });
 
-                return { id: deptDoc.id, name: deptName, doctors: doctorsInDept, completedCount, pendingCount };
+                return { id: deptDoc.id, name: deptName, doctors: doctorsInDept, completedCount, pendingCount, reviewPendingCount };
             }).filter(d => d.doctors.length > 0);
 
             setDepartments(depts);
@@ -239,7 +242,7 @@ export default function DoctorPage() {
         
         if (hasPendingLab || hasPendingRadiology || hasPendingAdmission) {
             newStatus = 'PENDING';
-            reviewPending = true;
+            // reviewPending will be set to true by lab/radiology when they complete the test
             
             if(hasPendingLab) finalPatientData.labTests = { ...patientData.labTests!, status: 'REQUESTED'};
             if(hasPendingRadiology) finalPatientData.radiology = { ...patientData.radiology!, plan: {...patientData.radiology!.plan!, status: 'REQUESTED'}};
@@ -380,6 +383,7 @@ export default function DoctorPage() {
                                     <div className="flex gap-2">
                                         <Badge variant="secondary" className="bg-green-100 text-green-800">Completed: {dept.completedCount}</Badge>
                                         <Badge variant="destructive">Pending: {dept.pendingCount}</Badge>
+                                        {dept.reviewPendingCount > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800">Review: {dept.reviewPendingCount}</Badge>}
                                     </div>
                                 </div>
                             </AccordionTrigger>
@@ -407,7 +411,7 @@ export default function DoctorPage() {
                                                                             <User className="h-4 w-4 text-muted-foreground"/>
                                                                             <span>{patient.patientName} ({patient.umrno})</span>
                                                                             {patient.status === 'COMPLETED' && !patient.reviewPending && <Badge variant="secondary" className="bg-green-100 text-green-800">Completed</Badge>}
-                                                                            {patient.status === 'PENDING' && patient.reviewPending && <Badge variant="destructive">Review Pending</Badge>}
+                                                                            {patient.status === 'PENDING' && patient.reviewPending && <Badge variant="destructive" className="bg-amber-100 text-amber-800">Review Pending</Badge>}
                                                                             {patient.status === 'PENDING' && !patient.reviewPending && <Badge variant="destructive">Pending</Badge>}
                                                                         </div>
                                                                         <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'}>{patient.appointmentType}</Badge>
