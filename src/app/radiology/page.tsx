@@ -56,7 +56,7 @@ export default function RadiologyPage() {
                     } as Patient;
                 })
                 .filter(patient => patient.radiology && patient.radiology.tests.length > 0)
-                .sort((a,b) => (a.registeredAt as any).getTime() - (b.registeredAt as any).getTime());
+                .sort((a,b) => (a.registeredAt as Date).getTime() - (b.registeredAt as Date).getTime());
             
             setRadiologyRequests(requests);
         } catch (error) {
@@ -92,8 +92,11 @@ export default function RadiologyPage() {
         try {
             const updates: any = {
                 'radiology.plan.status': newStatus,
-                reviewPending: true
             };
+
+            if (newStatus === 'COMPLETED') {
+                updates.reviewPending = true;
+            }
             
             await updateDoc(patientRef, updates);
 

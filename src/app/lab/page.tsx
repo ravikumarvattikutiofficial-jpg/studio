@@ -51,7 +51,7 @@ export default function LabPage() {
                     } as Patient;
                 })
                 .filter(patient => patient.labTests)
-                .sort((a,b) => (a.registeredAt as any).getTime() - (b.registeredAt as any).getTime());
+                .sort((a,b) => (a.registeredAt as Date).getTime() - (b.registeredAt as Date).getTime());
             
             setLabRequests(requests);
         } catch (error) {
@@ -71,8 +71,11 @@ export default function LabPage() {
         try {
             const updates: any = {
                 'labTests.status': newStatus,
-                reviewPending: true
             };
+
+            if (newStatus === 'COMPLETED') {
+                updates.reviewPending = true;
+            }
             
             await updateDoc(patientRef, updates);
 
