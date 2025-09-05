@@ -42,9 +42,17 @@ export default function LabPage() {
             );
             const querySnapshot = await getDocs(q);
             const requests = querySnapshot.docs
-                .map(doc => ({ id: doc.id, ...doc.data() } as Patient))
+                .map(doc => {
+                    const data = doc.data();
+                    return { 
+                        id: doc.id, 
+                        ...data,
+                        // Correctly convert Timestamp to Date object
+                        registeredAt: (data.registeredAt as Timestamp).toDate()
+                    } as Patient;
+                })
                 .filter(patient => patient.labTests) // Filter for lab tests on the client
-                .sort((a,b) => (a.registeredAt as any) - (b.registeredAt as any));
+                .sort((a,b) => (a.registeredAt as any).getTime() - (b.registeredAt as any).getTime());
             
             setLabRequests(requests);
         } catch (error) {
@@ -65,11 +73,12 @@ export default function LabPage() {
             const updates: any = {
                 'labTests.status': newStatus
             };
+            
+            // Only update review status if the test is completed
             if (newStatus === 'COMPLETED') {
-                // Also update the main patient status to require doctor review
-                updates.status = 'PENDING';
                 updates.reviewPending = true;
             }
+
             await updateDoc(patientRef, updates);
 
             toast({
@@ -140,7 +149,7 @@ export default function LabPage() {
                                         <Stethoscope className="w-4 h-4" /> Dr. {patient.doctorName}
                                     </div>
                                     <div className="flex items-center gap-2 text-xs">
-                                        <Clock className="w-4 h-4" /> {format(new Date(patient.registeredAt as string), 'p')}
+                                        <Clock className="w-4 h-4" /> {format(patient.registeredAt as Date, 'p')}
                                     </div>
                                 </CardDescription>
                             </CardHeader>
