@@ -408,7 +408,7 @@ export default function DoctorPage() {
     );
 
     const renderPatientDetails = (patient: Patient) => (
-        <Card className="mb-4 shadow-sm" >
+        <Card key={patient.id} className="mb-4 shadow-sm" >
             <Accordion type="single" collapsible onValueChange={(value) => { if (value) initializeNotes(patient); }}>
                 <AccordionItem value={patient.id} className="border-b-0">
                     <AccordionTrigger className="p-3 hover:no-underline text-sm font-medium">
@@ -811,5 +811,7 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
 
     
