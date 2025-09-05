@@ -3,7 +3,7 @@ import { Timestamp } from 'firebase/firestore';
 
 type Plan = {
   status: 'IMMEDIATE' | 'PLANNED';
-  date: Timestamp | string | null;
+  date: Timestamp | string | Date | null;
 };
 
 export type Patient = {
@@ -18,9 +18,9 @@ export type Patient = {
   status: 'PENDING' | 'COMPLETED';
   
   // Fields for doctor's notes
-  prescriptionImage?: string; // Base64 encoded image
+  prescriptionImages?: (string | null)[]; // Array for two base64 encoded images
   pharmacy?: boolean;
-  labTests?: boolean;
+  labTests?: Plan | null;
   radiology?: Plan | null;
   medicalAdmission?: Plan | null;
   surgicalAdmission?: Plan | null;
