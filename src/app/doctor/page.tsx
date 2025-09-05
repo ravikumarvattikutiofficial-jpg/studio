@@ -386,22 +386,22 @@ export default function DoctorPage() {
     
     const renderHeader = () => (
          <Card className="shadow-sm sticky top-0 z-10 rounded-none border-x-0 border-t-0">
-            <CardHeader>
-                <div className="flex items-center gap-3">
-                    <Stethoscope className="w-7 h-7 text-primary" />
+            <CardHeader className="p-3">
+                <div className="flex items-center gap-2">
+                    <Stethoscope className="w-6 h-6 text-primary" />
                     <div>
-                        <CardTitle className="text-lg sm:text-xl font-headline">Doctor's Rota</CardTitle>
+                        <CardTitle className="text-base font-headline">Doctor's Rota</CardTitle>
                         <CardDescription className="text-xs">{currentDate}</CardDescription>
                     </div>
                 </div>
                 <div className="flex gap-2 pt-2 flex-wrap">
-                    <Badge variant="secondary" className="bg-green-100 text-green-800">
+                    <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">
                        Completed: {departments.reduce((acc, d) => acc + d.completedCount, 0)}
                     </Badge>
-                    <Badge variant="destructive">
+                    <Badge variant="destructive" className="text-xs">
                        Pending: {departments.reduce((acc, d) => acc + d.pendingCount, 0)}
                     </Badge>
-                    <Badge variant="destructive" className="bg-amber-100 text-amber-800">
+                    <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">
                        Review: {departments.reduce((acc, d) => acc + d.reviewPendingCount, 0)}
                     </Badge>
                 </div>
@@ -420,9 +420,9 @@ export default function DoctorPage() {
                                 <span>{patient.patientName} ({patient.umrno})</span>
                             </div>
                              <div className="flex flex-col items-end gap-1">
-                                {patient.status === 'COMPLETED' && <Badge variant="secondary" className="bg-green-100 text-green-800">Completed</Badge>}
-                                {patient.status === 'PENDING' && patient.reviewPending && <Badge variant="destructive" className="bg-amber-100 text-amber-800">Review Pending</Badge>}
-                                {patient.status === 'PENDING' && !patient.reviewPending && <Badge variant="destructive">Pending</Badge>}
+                                {patient.status === 'COMPLETED' && <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed</Badge>}
+                                {patient.status === 'PENDING' && patient.reviewPending && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Review Pending</Badge>}
+                                {patient.status === 'PENDING' && !patient.reviewPending && <Badge variant="destructive" className="text-xs">Pending</Badge>}
                                 <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'} className="text-xs">{patient.appointmentType}</Badge>
                             </div>
                         </div>
@@ -711,9 +711,9 @@ export default function DoctorPage() {
         <div className="space-y-2 p-2">
             {departments.map(dept => (
                 <Card key={dept.id} className="shadow-sm hover:shadow-md transition-shadow cursor-pointer" onClick={() => handleSelectDept(dept)}>
-                    <CardHeader className="p-4">
+                    <CardHeader className="p-3">
                         <div className="flex justify-between items-center">
-                            <CardTitle className="text-base font-semibold text-primary">{dept.name}</CardTitle>
+                            <CardTitle className="text-sm font-semibold text-primary">{dept.name}</CardTitle>
                             <Badge>
                                 {dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'}
                             </Badge>
@@ -732,25 +732,27 @@ export default function DoctorPage() {
     const renderDoctorList = () => {
         if (!selectedDept) return null;
         return (
-            <div className="space-y-2 p-2">
+            <div className="space-y-2">
                  <Card className="shadow-sm sticky top-0 z-10 rounded-b-none border-x-0 border-t-0">
-                    <CardHeader className="p-3">
+                    <CardHeader className="p-2">
                         <div className="flex items-center gap-2">
                             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleBack}>
                                 <ChevronLeft className="h-5 w-5" />
                             </Button>
-                            <h2 className="text-lg font-semibold">{selectedDept.name}</h2>
+                            <h2 className="text-base font-semibold">{selectedDept.name}</h2>
                         </div>
                     </CardHeader>
                 </Card>
-                {selectedDept.doctors.map(doctor => (
-                    <Card key={doctor.id} className="shadow-sm hover:shadow-md transition-shadow cursor-pointer" onClick={() => handleSelectDoctor(doctor)}>
-                         <CardHeader className="p-4 flex flex-row justify-between items-center">
-                            <CardTitle className="text-base font-medium">Dr. {doctor.name}</CardTitle>
-                            <Badge>{doctor.patients.length} Patient{doctor.patients.length === 1 ? '' : 's'}</Badge>
-                         </CardHeader>
-                    </Card>
-                ))}
+                <div className="p-2 space-y-2">
+                    {selectedDept.doctors.map(doctor => (
+                        <Card key={doctor.id} className="shadow-sm hover:shadow-md transition-shadow cursor-pointer" onClick={() => handleSelectDoctor(doctor)}>
+                             <CardHeader className="p-3 flex flex-row justify-between items-center">
+                                <CardTitle className="text-sm font-medium">Dr. {doctor.name}</CardTitle>
+                                <Badge>{doctor.patients.length} Patient{doctor.patients.length === 1 ? '' : 's'}</Badge>
+                             </CardHeader>
+                        </Card>
+                    ))}
+                </div>
             </div>
         )
     };
@@ -758,18 +760,20 @@ export default function DoctorPage() {
     const renderPatientList = () => {
          if (!selectedDoctor) return null;
          return (
-             <div className="space-y-2 p-2">
+             <div className="space-y-2">
                  <Card className="shadow-sm sticky top-0 z-10 rounded-b-none border-x-0 border-t-0">
-                    <CardHeader className="p-3">
+                    <CardHeader className="p-2">
                          <div className="flex items-center gap-2">
                             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleBack}>
                                 <ChevronLeft className="h-5 w-5" />
                             </Button>
-                            <h2 className="text-lg font-semibold">Dr. {selectedDoctor.name}</h2>
+                            <h2 className="text-base font-semibold">Dr. {selectedDoctor.name}</h2>
                         </div>
                     </CardHeader>
                 </Card>
-                {selectedDoctor.patients.map(p => renderPatientDetails(p))}
+                <div className="p-2 space-y-2">
+                    {selectedDoctor.patients.map(p => renderPatientDetails(p))}
+                </div>
             </div>
         )
     };
@@ -844,5 +848,3 @@ export default function DoctorPage() {
         </div>
     );
 }
-
-    
