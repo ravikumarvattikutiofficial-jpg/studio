@@ -56,8 +56,8 @@ export function useCamera() {
             const context = canvas.getContext('2d');
             if (context) {
                 context.drawImage(video, 0, 0, canvas.width, canvas.height);
-                // Compress image to JPEG with 80% quality
-                const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                // Compress image to JPEG with 70% quality
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
                 setPhoto(dataUrl);
             }
         }
