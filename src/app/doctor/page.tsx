@@ -49,6 +49,7 @@ export default function DoctorPage() {
     const [patientNotes, setPatientNotes] = useState<Record<string, Partial<Patient>>>({});
     const [isCameraDialogOpen, setIsCameraDialogOpen] = useState(false);
     const [activePhotoSlot, setActivePhotoSlot] = useState<0 | 1 | null>(null);
+    const [activePatientId, setActivePatientId] = useState<string | null>(null);
     const [previewImage, setPreviewImage] = useState<string | null>(null);
 
     const { toast } = useToast();
@@ -232,14 +233,11 @@ export default function DoctorPage() {
     };
     
     useEffect(() => {
-        if (photo && activePhotoSlot !== null) {
-            const currentPatientId = document.body.dataset.activePatient;
-            if (currentPatientId) {
-                handlePhotoChange(currentPatientId, activePhotoSlot, photo);
-                handleCameraDialogChange(false);
-            }
+        if (photo && activePatientId && activePhotoSlot !== null) {
+            handlePhotoChange(activePatientId, activePhotoSlot, photo);
+            handleCameraDialogChange(false);
         }
-    }, [photo, activePhotoSlot]);
+    }, [photo, activePatientId, activePhotoSlot]);
 
     const handleSave = async (patientId: string) => {
         const patientNotesForId = patientNotes[patientId];
@@ -329,9 +327,8 @@ export default function DoctorPage() {
       }
     };
     
-    const openCameraForPatient = async (patientId: string, slot: 0 | 1) => {
-        await getCameraPermission();
-        document.body.dataset.activePatient = patientId;
+    const openCameraForPatient = (patientId: string, slot: 0 | 1) => {
+        setActivePatientId(patientId);
         setActivePhotoSlot(slot);
         clearPhoto();
         setIsCameraDialogOpen(true);
@@ -355,10 +352,18 @@ export default function DoctorPage() {
             stopStream();
             clearPhoto();
             setActivePhotoSlot(null);
-            document.body.removeAttribute('data-active-patient');
+            setActivePatientId(null);
         }
     };
     
+    useEffect(() => {
+        // Trigger camera permission request only when the dialog is opened
+        if (isCameraDialogOpen) {
+            getCameraPermission();
+        }
+    }, [isCameraDialogOpen, getCameraPermission]);
+
+
     const renderHeader = () => (
         <Card className="shadow-sm sticky top-0 z-10 bg-background/95 backdrop-blur-sm rounded-none border-x-0 border-t-0">
             <CardHeader className="p-3">
@@ -763,22 +768,26 @@ export default function DoctorPage() {
             <Dialog open={isCameraDialogOpen} onOpenChange={handleCameraDialogChange}>
                 <DialogContent>
                     <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></DialogHeader>
-                    {hasCameraPermission === true && (
-                        <>
-                            <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted playsInline/>
+                    {hasCameraPermission === false ? (
+                        <Alert variant="destructive">
+                            <AlertTriangle className="h-4 w-4" />
+                            <AlertTitle>Camera Access Denied</AlertTitle>
+                            <AlertDescription>
+                                Please allow camera access in your browser settings to use this feature.
+                            </AlertDescription>
+                        </Alert>
+                    ) : hasCameraPermission === null ? (
+                        <div className="flex items-center justify-center p-4">
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            <span>Requesting camera access...</span>
+                        </div>
+                    ) : (
+                         <>
+                            <video ref={videoRef} className="w-full aspect-video rounded-md bg-black" autoPlay muted playsInline />
                             <DialogFooter>
                                 <Button onClick={takePhoto}>Take Photo</Button>
                             </DialogFooter>
                         </>
-                    )}
-                     {hasCameraPermission === false && (
-                        <div className="text-red-500 text-center p-4">Camera permission is required. Please enable it in your browser settings and refresh the page.</div>
-                    )}
-                    {hasCameraPermission === null && (
-                        <div className="flex justify-center items-center p-4">
-                            <Loader2 className="h-6 w-6 animate-spin" />
-                            <span className="ml-2">Requesting camera access...</span>
-                        </div>
                     )}
                 </DialogContent>
             </Dialog>
