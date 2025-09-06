@@ -42,7 +42,7 @@ interface Department {
 
 const RADIOLOGY_TESTS = ["CT", "X-RAY", "PET-CT", "MRI", "ULTRASOUND"];
 
-const safeFormatDate = (date: any) => {
+const safeFormatDate = (date: any): Date | undefined => {
     if (!date) return undefined;
     if (date instanceof Timestamp) return date.toDate();
     if (typeof date === 'string' || date instanceof Date) {
@@ -422,7 +422,7 @@ export default function DoctorPage() {
 
     const renderPatientDetails = (patient: Patient) => {
         const isCompleted = patient.status === 'COMPLETED';
-        const isDisabled = patient.doctorHasSaved || isCompleted;
+        const isDisabled = false; // Admin can edit everything
         const notes = patientNotes[patient.id] || {};
 
         return (
@@ -823,3 +823,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
