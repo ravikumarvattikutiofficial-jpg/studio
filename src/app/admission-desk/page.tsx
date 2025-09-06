@@ -45,7 +45,6 @@ export default function AdmissionDeskPage() {
     const fetchAdmissionRequests = useCallback(async (range?: DateRange) => {
         setIsLoading(true);
         try {
-            // Fetch immediate requests registered today
             const todayStart = Timestamp.fromDate(startOfDay(new Date()));
             const todayEnd = Timestamp.fromDate(endOfDay(new Date()));
             const immediateMedQuery = query(
@@ -63,7 +62,6 @@ export default function AdmissionDeskPage() {
                 where("surgicalAdmission.date", "==", null)
             );
 
-            // Fetch planned requests within the date range
             let plannedMedQuery, plannedSurgQuery;
             if (range?.from) {
                 const rangeStart = Timestamp.fromDate(startOfDay(range.from));
@@ -71,12 +69,14 @@ export default function AdmissionDeskPage() {
                 plannedMedQuery = query(
                     collection(db, "patients"),
                     where("medicalAdmission.date", ">=", rangeStart),
-                    where("medicalAdmission.date", "<=", rangeEnd)
+                    where("medicalAdmission.date", "<=", rangeEnd),
+                    where("medicalAdmission.status", "in", ["REQUESTED", "ADMITTED", "CANCELLED"])
                 );
                 plannedSurgQuery = query(
                     collection(db, "patients"),
                     where("surgicalAdmission.date", ">=", rangeStart),
-                    where("surgicalAdmission.date", "<=", rangeEnd)
+                    where("surgicalAdmission.date", "<=", rangeEnd),
+                     where("surgicalAdmission.status", "in", ["REQUESTED", "ADMITTED", "CANCELLED"])
                 );
             }
 
@@ -142,7 +142,7 @@ export default function AdmissionDeskPage() {
     
     const renderAdmissionRow = (patient: Patient, admissionType: 'medicalAdmission' | 'surgicalAdmission') => {
         const admission = patient[admissionType] as Plan | null;
-        if (!admission) return null;
+        if (!admission || !['REQUESTED', 'ADMITTED', 'CANCELLED'].includes(admission.status as string)) return null;
 
         const currentStatus = admission.status;
         const isActionable = currentStatus === 'REQUESTED';
@@ -199,6 +199,13 @@ export default function AdmissionDeskPage() {
             </TableRow>
         );
     };
+    
+    const filteredRequests = useMemo(() => {
+        return admissionRequests.filter(p => 
+            (p.medicalAdmission && ['REQUESTED', 'ADMITTED', 'CANCELLED'].includes(p.medicalAdmission.status as string)) ||
+            (p.surgicalAdmission && ['REQUESTED', 'ADMITTED', 'CANCELLED'].includes(p.surgicalAdmission.status as string))
+        );
+    }, [admissionRequests]);
 
     return (
         <div className="space-y-6">
@@ -231,7 +238,7 @@ export default function AdmissionDeskPage() {
                          <div className="flex justify-center items-center p-12">
                              <Loader2 className="w-8 h-8 animate-spin text-primary" />
                          </div>
-                     ) : admissionRequests.length === 0 ? (
+                     ) : filteredRequests.length === 0 ? (
                          <div className="p-12 text-center text-muted-foreground">
                             No admission requests for the selected dates.
                         </div>
@@ -249,7 +256,7 @@ export default function AdmissionDeskPage() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {admissionRequests.map(patient => (
+                                {filteredRequests.map(patient => (
                                     <>
                                         {renderAdmissionRow(patient, 'medicalAdmission')}
                                         {renderAdmissionRow(patient, 'surgicalAdmission')}

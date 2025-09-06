@@ -288,7 +288,9 @@ export default function DoctorPage() {
         }
         
         if (needsPharmacy) {
-           finalPatientData.pharmacy = { status: 'PENDING' };
+           finalPatientData.pharmacy = { ...finalPatientData.pharmacy, status: 'PENDING' };
+        } else {
+           finalPatientData.pharmacy = null;
         }
 
         finalPatientData.status = newStatus;
@@ -299,6 +301,7 @@ export default function DoctorPage() {
             await updateDoc(patientRef, finalPatientData as any);
             toast({ title: 'Success', description: 'Patient record updated successfully.' });
             fetchData(); 
+            setPatientNotes(prev => ({...prev, [patientId]: {}}));
         } catch (error) {
             console.error("Failed to update patient record:", error);
             toast({ variant: 'destructive', title: 'Error', description: 'Failed to save patient record.' });
@@ -427,7 +430,12 @@ export default function DoctorPage() {
 
     const renderPatientDetails = (patient: Patient) => {
         const isDisabled = false; // Admin can edit everything
-        const notes = patientNotes[patient.id] || {};
+        const notes = patientNotes[patient.id] || patient;
+        const isCompleted = patient.status === 'COMPLETED';
+
+        const showReviewBanner = patient.status === 'PENDING' && patient.reviewPending;
+
+        const { allDone: allTestsDone, pendingTests } = areAllTestsCompleted(patient);
 
         return (
             <Card key={patient.id} className="mb-4 shadow-sm" >
@@ -448,27 +456,24 @@ export default function DoctorPage() {
                             </div>
                         </AccordionTrigger>
                         <AccordionContent className="p-4 border-t bg-secondary/20">
-                            {patient.status === 'PENDING' && patient.reviewPending ? (() => {
-                                const { allDone, pendingTests } = areAllTestsCompleted(patient);
-                                return (
+                            {showReviewBanner ? (
                                 <div className="flex flex-col items-center justify-center gap-4 p-4 bg-amber-50 border border-amber-200 rounded-lg">
-                                <AlertTriangle className="h-8 w-8 text-amber-500" />
-                                <h3 className="text-lg font-semibold">Review Required</h3>
-                                {!allDone && (
-                                    <Alert variant="default" className="bg-white">
-                                        <Info className="h-4 w-4" />
-                                        <AlertTitle>Tests Pending</AlertTitle>
-                                        <AlertDescription>
-                                            Cannot complete consultation. Waiting for: {pendingTests.join(', ')}.
-                                        </AlertDescription>
-                                    </Alert>
-                                )}
-                                <Button size="sm" onClick={() => handleMarkCompleted(patient.id)} disabled={!allDone}>
-                                    <CheckCircle2 className="mr-2 h-4 w-4" /> Mark as Completed
-                                </Button>
-                            </div>
-                            )
-                            })() : (
+                                    <AlertTriangle className="h-8 w-8 text-amber-500" />
+                                    <h3 className="text-lg font-semibold">Review Required</h3>
+                                    {!allTestsDone && (
+                                        <Alert variant="default" className="bg-white">
+                                            <Info className="h-4 w-4" />
+                                            <AlertTitle>Tests Pending</AlertTitle>
+                                            <AlertDescription>
+                                                Cannot complete consultation. Waiting for: {pendingTests.join(', ')}.
+                                            </AlertDescription>
+                                        </Alert>
+                                    )}
+                                    <Button size="sm" onClick={() => handleMarkCompleted(patient.id)} disabled={!allTestsDone}>
+                                        <CheckCircle2 className="mr-2 h-4 w-4" /> Mark as Completed
+                                    </Button>
+                                </div>
+                            ) : (
                             <div className="space-y-6">
                                 
                                 {/* Prescription */}
@@ -478,13 +483,13 @@ export default function DoctorPage() {
                                         {[0, 1].map(slot => (
                                             <div key={slot} className="space-y-2">
                                                 <p className="text-sm font-medium">Photo {slot + 1}</p>
-                                                    {notes.prescriptionImages?.[slot] ? (
+                                                    {(notes.prescriptionImages?.[slot] || patient.prescriptionImages?.[slot]) ? (
                                                     <div className="relative w-32 h-32 border rounded-md group">
-                                                        <Image src={notes.prescriptionImages?.[slot] as string} alt={`Prescription Preview ${slot+1}`} layout="fill" objectFit="contain" />
+                                                        <Image src={(notes.prescriptionImages?.[slot] || patient.prescriptionImages?.[slot]) as string} alt={`Prescription Preview ${slot+1}`} layout="fill" objectFit="contain" />
                                                         <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-2 transition-opacity">
                                                                 <Dialog>
                                                                     <DialogTrigger asChild>
-                                                                        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setPreviewImage(notes.prescriptionImages?.[slot] ?? null)}> <Eye className="h-4 w-4" /> </Button>
+                                                                        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setPreviewImage((notes.prescriptionImages?.[slot] || patient.prescriptionImages?.[slot]) ?? null)}> <Eye className="h-4 w-4" /> </Button>
                                                                     </DialogTrigger>
                                                                 </Dialog>
                                                                 <Button variant="destructive" size="icon" className="h-8 w-8" disabled={isDisabled} onClick={() => handlePhotoChange(patient.id, slot as 0 | 1, null)}>X</Button>
@@ -706,12 +711,14 @@ export default function DoctorPage() {
                                         )}
                                     </div>
                                 ))}
-
+                                
+                                { (patient.status !== 'COMPLETED' || !patient.reviewPending) &&
                                 <div className="flex justify-end">
                                     <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isDisabled}>
                                         <CheckCircle2 className="mr-2 h-4 w-4" /> Save & Update Status
                                     </Button>
                                 </div>
+                                }
                             </div>
                             )}
                         </AccordionContent>
