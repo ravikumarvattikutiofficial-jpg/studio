@@ -275,6 +275,7 @@ export default function DoctorPage() {
         const hasPendingLab = !!finalPatientData?.labTests?.plan;
         const hasPendingRadiology = !!finalPatientData?.radiology?.tests && finalPatientData.radiology.tests.length > 0;
         const hasPendingAdmission = !!finalPatientData?.medicalAdmission || !!finalPatientData?.surgicalAdmission;
+        const needsPharmacy = !!finalPatientData?.pharmacy;
         
         let newStatus: 'COMPLETED' | 'PENDING' = 'COMPLETED';
         
@@ -286,12 +287,16 @@ export default function DoctorPage() {
             if(finalPatientData?.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED'};
         }
         
+        if (needsPharmacy) {
+           finalPatientData.pharmacy = { status: 'PENDING' };
+        }
+
         finalPatientData.status = newStatus;
         finalPatientData.doctorHasSaved = true;
 
         const patientRef = doc(db, "patients", patientId);
         try {
-            await updateDoc(patientRef, finalPatientData);
+            await updateDoc(patientRef, finalPatientData as any);
             toast({ title: 'Success', description: 'Patient record updated successfully.' });
             fetchData(); 
         } catch (error) {
@@ -339,7 +344,7 @@ export default function DoctorPage() {
         setPatientNotes(prev => ({
           ...prev,
           [patient.id]: {
-            pharmacy: patient.pharmacy || false,
+            pharmacy: patient.pharmacy || null,
             labTests: patient.labTests || { status: null, plan: null },
             prescriptionImages: patient.prescriptionImages || [null, null],
             radiology: patient.radiology || { tests: [], plan: null },
@@ -506,7 +511,7 @@ export default function DoctorPage() {
                                         <Checkbox 
                                             id={`${patient.id}-pharmacy`} 
                                             checked={!!notes.pharmacy}
-                                            onCheckedChange={(checked) => handleNoteChange(patient.id, 'pharmacy', !!checked)}
+                                            onCheckedChange={(checked) => handleNoteChange(patient.id, 'pharmacy', checked ? { status: 'PENDING' } : null)}
                                             disabled={isDisabled}
                                         />
                                         <Label htmlFor={`${patient.id}-pharmacy`} className="text-sm font-semibold flex items-center gap-2"><Pill className="h-4 w-4" /> Issue from Pharmacy</Label>
@@ -820,7 +825,3 @@ export default function DoctorPage() {
         </div>
     );
 }
-
-    
-
-    

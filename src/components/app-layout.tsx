@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { ClipboardPlus, LayoutDashboard, Lock, Stethoscope, ShieldCheck, FlaskConical, Atom } from 'lucide-react';
+import { ClipboardPlus, LayoutDashboard, Lock, Stethoscope, ShieldCheck, FlaskConical, Atom, Pill, ClipboardCheck } from 'lucide-react';
 import {
   SidebarProvider,
   Sidebar,
@@ -25,6 +25,8 @@ const menuItems = [
   { href: '/doctor', label: 'Doctor View', icon: Stethoscope },
   { href: '/lab', label: 'Lab', icon: FlaskConical },
   { href: '/radiology', label: 'Radiology', icon: Atom },
+  { href: '/pharmacy', label: 'Pharmacy', icon: Pill },
+  { href: '/admission-desk', label: 'Admission Desk', icon: ClipboardCheck },
   { href: '/admin', label: 'Admin', icon: ShieldCheck },
 ];
 
