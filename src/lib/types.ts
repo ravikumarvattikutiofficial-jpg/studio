@@ -35,5 +35,5 @@ export type Patient = {
   labTests?: LabPlan | null;
   radiology?: RadiologyPlan | null;
   medicalAdmission?: Plan | null;
-  surgicalAdmission?: Plan | not_existing;
+  surgicalAdmission?: Plan | null;
 };
