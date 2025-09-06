@@ -77,7 +77,7 @@ export default function DoctorPage() {
             const [deptSnapshot, doctorSnapshot, patientSnapshot] = await Promise.all([
                 getDocs(deptQuery),
                 getDocs(doctorQuery),
-                getDocs(patientQuery)
+                getDocs(patientSnapshot)
             ]);
             
             const allPatients = patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
@@ -238,7 +238,7 @@ export default function DoctorPage() {
             handlePhotoChange(activePatientId, activePhotoSlot, photo);
             handleCameraDialogChange(false);
         }
-    }, [photo, activePatientId, activePhotoSlot]);
+    }, [photo]);
 
     const handleSave = async (patientId: string) => {
         const patientNotesForId = patientNotes[patientId];
@@ -328,23 +328,27 @@ export default function DoctorPage() {
       }
     };
     
-    const openCameraForPatient = async (patientId: string, slot: 0 | 1) => {
+    const openCameraForPatient = (patientId: string, slot: 0 | 1) => {
         setActivePatientId(patientId);
         setActivePhotoSlot(slot);
         clearPhoto();
         setCameraState('requesting');
-        
-        // Open dialog immediately to show requesting state
         setIsCameraDialogOpen(true);
-
-        const stream = await getCameraPermission();
-        if (stream && videoRef.current) {
-            videoRef.current.srcObject = stream;
-            setCameraState('ready');
-        } else {
-            setCameraState('denied');
-        }
     };
+    
+    useEffect(() => {
+        if (isCameraDialogOpen && cameraState === 'requesting') {
+            getCameraPermission().then(stream => {
+                if (stream && videoRef.current) {
+                    videoRef.current.srcObject = stream;
+                    setCameraState('ready');
+                } else {
+                    setCameraState('denied');
+                }
+            });
+        }
+    }, [isCameraDialogOpen, cameraState, getCameraPermission, videoRef]);
+
 
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, patientId: string, slot: 0 | 1) => {
         const file = e.target.files?.[0];
@@ -773,7 +777,7 @@ export default function DoctorPage() {
             <Dialog open={isCameraDialogOpen} onOpenChange={handleCameraDialogChange}>
                 <DialogContent>
                     <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></DialogHeader>
-                    {cameraState === 'denied' ? (
+                     {cameraState === 'denied' ? (
                         <Alert variant="destructive">
                             <AlertTriangle className="h-4 w-4" />
                             <AlertTitle>Camera Access Denied</AlertTitle>
@@ -807,5 +811,3 @@ export default function DoctorPage() {
         </div>
     );
 }
-
-    

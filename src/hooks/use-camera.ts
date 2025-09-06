@@ -1,29 +1,26 @@
 
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useCallback } from 'react';
 
 export function useCamera() {
     const videoRef = useRef<HTMLVideoElement>(null);
     const [photo, setPhoto] = useState<string | null>(null);
-    const [stream, setStream] = useState<MediaStream | null>(null);
+    const streamRef = useRef<MediaStream | null>(null);
 
     const getCameraPermission = useCallback(async (): Promise<MediaStream | null> => {
+        if (streamRef.current) {
+            return streamRef.current;
+        }
         try {
             const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-            setStream(mediaStream);
+            streamRef.current = mediaStream;
             return mediaStream;
         } catch (error) {
             console.error('Error accessing camera:', error);
             return null;
         }
     }, []);
-    
-    useEffect(() => {
-        if (stream && videoRef.current) {
-            videoRef.current.srcObject = stream;
-        }
-    }, [stream]);
     
     const takePhoto = useCallback(() => {
         if (videoRef.current) {
@@ -49,16 +46,14 @@ export function useCamera() {
     };
 
     const stopStream = useCallback(() => {
-        if (stream) {
-            stream.getTracks().forEach(track => track.stop());
-            setStream(null);
+        if (streamRef.current) {
+            streamRef.current.getTracks().forEach(track => track.stop());
+            streamRef.current = null;
         }
         if (videoRef.current) {
             videoRef.current.srcObject = null;
         }
-    }, [stream]);
+    }, []);
 
     return { videoRef, takePhoto, photo, clearPhoto, stopStream, getCameraPermission };
 }
-
-    
