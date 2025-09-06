@@ -27,6 +27,7 @@ import { DateRange } from 'react-day-picker';
 import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import React from 'react';
 
 const getTodaysDateRange = (): DateRange => {
     const todayStart = startOfDay(new Date());
@@ -268,10 +269,10 @@ export default function AdmissionDeskPage() {
                             </TableHeader>
                             <TableBody>
                                 {filteredRequests.map(patient => (
-                                    <>
+                                    <React.Fragment key={patient.id}>
                                         {renderAdmissionRow(patient, 'medicalAdmission')}
                                         {renderAdmissionRow(patient, 'surgicalAdmission')}
-                                    </>
+                                    </React.Fragment>
                                 ))}
                             </TableBody>
                         </Table>
@@ -281,5 +282,3 @@ export default function AdmissionDeskPage() {
         </div>
     );
 }
-
-    
