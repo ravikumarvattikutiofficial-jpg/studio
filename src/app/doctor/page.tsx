@@ -52,7 +52,7 @@ export default function DoctorPage() {
     const [previewImage, setPreviewImage] = useState<string | null>(null);
 
     const { toast } = useToast();
-    const { videoRef, takePhoto, photo, clearPhoto, hasCameraPermission, stopStream } = useCamera();
+    const { videoRef, takePhoto, photo, clearPhoto, hasCameraPermission, stopStream, getCameraPermission } = useCamera();
 
     useEffect(() => {
         setCurrentDate(format(new Date(), 'MMMM dd, yyyy'));
@@ -236,11 +236,10 @@ export default function DoctorPage() {
             const currentPatientId = document.body.dataset.activePatient;
             if (currentPatientId) {
                 handlePhotoChange(currentPatientId, activePhotoSlot, photo);
-                setIsCameraDialogOpen(false);
-                clearPhoto(); 
+                handleCameraDialogChange(false);
             }
         }
-    }, [photo, clearPhoto, activePhotoSlot]);
+    }, [photo, activePhotoSlot]);
 
     const handleSave = async (patientId: string) => {
         const patientNotesForId = patientNotes[patientId];
@@ -330,7 +329,8 @@ export default function DoctorPage() {
       }
     };
     
-    const openCameraForPatient = (patientId: string, slot: 0 | 1) => {
+    const openCameraForPatient = async (patientId: string, slot: 0 | 1) => {
+        await getCameraPermission();
         document.body.dataset.activePatient = patientId;
         setActivePhotoSlot(slot);
         clearPhoto();
@@ -355,6 +355,7 @@ export default function DoctorPage() {
             stopStream();
             clearPhoto();
             setActivePhotoSlot(null);
+            document.body.removeAttribute('data-active-patient');
         }
     };
     
@@ -792,5 +793,3 @@ export default function DoctorPage() {
         </div>
     );
 }
-
-    

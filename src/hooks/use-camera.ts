@@ -13,8 +13,8 @@ export function useCamera() {
 
     const getCameraPermission = useCallback(async () => {
         if (stream) {
-            // If stream exists, it might be from a previous session, just re-assign it.
              if (videoRef.current) videoRef.current.srcObject = stream;
+             setHasCameraPermission(true);
             return;
         }
 
@@ -34,10 +34,6 @@ export function useCamera() {
     }, [stream, toast]);
     
     useEffect(() => {
-        getCameraPermission();
-    }, [getCameraPermission]);
-
-    useEffect(() => {
         if (stream && videoRef.current) {
             videoRef.current.srcObject = stream;
         }
@@ -48,7 +44,7 @@ export function useCamera() {
             const canvas = document.createElement('canvas');
             const video = videoRef.current;
             
-            const maxWidth = 800; // Max width for the resized image
+            const maxWidth = 800;
             const scale = maxWidth / video.videoWidth;
             canvas.width = maxWidth;
             canvas.height = video.videoHeight * scale;
@@ -56,7 +52,6 @@ export function useCamera() {
             const context = canvas.getContext('2d');
             if (context) {
                 context.drawImage(video, 0, 0, canvas.width, canvas.height);
-                // Compress image to JPEG with 70% quality
                 const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
                 setPhoto(dataUrl);
             }
@@ -74,10 +69,9 @@ export function useCamera() {
             if (videoRef.current) {
                 videoRef.current.srcObject = null;
             }
+            setHasCameraPermission(null);
         }
     }, [stream]);
 
-    return { videoRef, takePhoto, photo, clearPhoto, hasCameraPermission, stopStream };
+    return { videoRef, takePhoto, photo, clearPhoto, hasCameraPermission, stopStream, getCameraPermission };
 }
-
-    
