@@ -35,6 +35,8 @@ const getTodaysDateRange = (): DateRange => {
     return { from: todayStart, to: todayEnd };
 };
 
+const ADMISSION_STATUSES = ['REQUESTED', 'ADMITTED', 'CANCELLED'];
+
 export default function AdmissionDeskPage() {
     const [admissionRequests, setAdmissionRequests] = useState<Patient[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -47,21 +49,23 @@ export default function AdmissionDeskPage() {
         try {
             const todayStart = Timestamp.fromDate(startOfDay(new Date()));
             const todayEnd = Timestamp.fromDate(endOfDay(new Date()));
+            // Immediate admissions are based on today's registration, where admission date is not set
             const immediateMedQuery = query(
                 collection(db, "patients"),
                 where("registeredAt", ">=", todayStart),
                 where("registeredAt", "<=", todayEnd),
-                where("medicalAdmission.status", "in", ["REQUESTED", "ADMITTED", "CANCELLED"]),
+                where("medicalAdmission.status", "in", ADMISSION_STATUSES),
                 where("medicalAdmission.date", "==", null)
             );
              const immediateSurgQuery = query(
                 collection(db, "patients"),
                 where("registeredAt", ">=", todayStart),
                 where("registeredAt", "<=", todayEnd),
-                where("surgicalAdmission.status", "in", ["REQUESTED", "ADMITTED", "CANCELLED"]),
+                where("surgicalAdmission.status", "in", ADMISSION_STATUSES),
                 where("surgicalAdmission.date", "==", null)
             );
 
+            // Planned admissions are based on the selected date range for the admission itself
             let plannedMedQuery, plannedSurgQuery;
             if (range?.from) {
                 const rangeStart = Timestamp.fromDate(startOfDay(range.from));
@@ -69,14 +73,12 @@ export default function AdmissionDeskPage() {
                 plannedMedQuery = query(
                     collection(db, "patients"),
                     where("medicalAdmission.date", ">=", rangeStart),
-                    where("medicalAdmission.date", "<=", rangeEnd),
-                    where("medicalAdmission.status", "in", ["REQUESTED", "ADMITTED", "CANCELLED"])
+                    where("medicalAdmission.date", "<=", rangeEnd)
                 );
                 plannedSurgQuery = query(
                     collection(db, "patients"),
                     where("surgicalAdmission.date", ">=", rangeStart),
-                    where("surgicalAdmission.date", "<=", rangeEnd),
-                     where("surgicalAdmission.status", "in", ["REQUESTED", "ADMITTED", "CANCELLED"])
+                    where("surgicalAdmission.date", "<=", rangeEnd)
                 );
             }
 
@@ -87,10 +89,20 @@ export default function AdmissionDeskPage() {
             const snapshots = await Promise.all(queries);
 
             const requestsMap = new Map<string, Patient>();
-            snapshots.forEach(snapshot => {
+            snapshots.forEach((snapshot, index) => {
                 snapshot.docs.forEach(doc => {
                     if (!requestsMap.has(doc.id)) {
                         const data = doc.data();
+                        
+                        // For planned queries, we need to filter by status on the client
+                        if (index >= 2) { // 0, 1 are immediate queries, 2, 3 are planned
+                            const isMedical = index === 2;
+                            const admissionData = isMedical ? data.medicalAdmission : data.surgicalAdmission;
+                            if (!admissionData || !ADMISSION_STATUSES.includes(admissionData.status)) {
+                                return; // Skip if status is not relevant
+                            }
+                        }
+
                         requestsMap.set(doc.id, { 
                             id: doc.id, 
                             ...data,
@@ -142,7 +154,7 @@ export default function AdmissionDeskPage() {
     
     const renderAdmissionRow = (patient: Patient, admissionType: 'medicalAdmission' | 'surgicalAdmission') => {
         const admission = patient[admissionType] as Plan | null;
-        if (!admission || !['REQUESTED', 'ADMITTED', 'CANCELLED'].includes(admission.status as string)) return null;
+        if (!admission || !ADMISSION_STATUSES.includes(admission.status as string)) return null;
 
         const currentStatus = admission.status;
         const isActionable = currentStatus === 'REQUESTED';
@@ -202,8 +214,8 @@ export default function AdmissionDeskPage() {
     
     const filteredRequests = useMemo(() => {
         return admissionRequests.filter(p => 
-            (p.medicalAdmission && ['REQUESTED', 'ADMITTED', 'CANCELLED'].includes(p.medicalAdmission.status as string)) ||
-            (p.surgicalAdmission && ['REQUESTED', 'ADMITTED', 'CANCELLED'].includes(p.surgicalAdmission.status as string))
+            (p.medicalAdmission && ADMISSION_STATUSES.includes(p.medicalAdmission.status as string)) ||
+            (p.surgicalAdmission && ADMISSION_STATUSES.includes(p.surgicalAdmission.status as string))
         );
     }, [admissionRequests]);
 
