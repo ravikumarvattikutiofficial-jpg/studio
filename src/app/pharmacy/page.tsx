@@ -38,8 +38,7 @@ export default function PharmacyPage() {
             const q = query(
                 collection(db, "patients"),
                 where("registeredAt", ">=", todayStart),
-                where("registeredAt", "<=", todayEnd),
-                where("pharmacy.status", "==", "PENDING")
+                where("registeredAt", "<=", todayEnd)
             );
             const querySnapshot = await getDocs(q);
             const requests = querySnapshot.docs
@@ -51,6 +50,7 @@ export default function PharmacyPage() {
                         registeredAt: (data.registeredAt as Timestamp).toDate()
                     } as Patient;
                 })
+                .filter(patient => patient.pharmacy?.status === 'PENDING')
                 .sort((a,b) => (a.registeredAt as Date).getTime() - (b.registeredAt as Date).getTime());
             
             setPharmacyRequests(requests);
