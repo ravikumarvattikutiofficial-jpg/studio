@@ -19,9 +19,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { format, startOfDay, endOfDay } from 'date-fns';
+import { format, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DateRangePicker } from '@/components/date-range-picker';
 import { DateRange } from 'react-day-picker';
@@ -38,84 +37,46 @@ const getTodaysDateRange = (): DateRange => {
 const ADMISSION_STATUSES = ['REQUESTED', 'ADMITTED', 'CANCELLED'];
 
 export default function AdmissionDeskPage() {
-    const [admissionRequests, setAdmissionRequests] = useState<Patient[]>([]);
+    const [allAdmissionRequests, setAllAdmissionRequests] = useState<Patient[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [dateRange, setDateRange] = useState<DateRange | undefined>(getTodaysDateRange());
     const [remarks, setRemarks] = useState<Record<string, string>>({});
     const { toast } = useToast();
 
-    const fetchAdmissionRequests = useCallback(async (range?: DateRange) => {
+    const fetchAdmissionRequests = useCallback(async () => {
         setIsLoading(true);
         try {
-            const todayStart = Timestamp.fromDate(startOfDay(new Date()));
-            const todayEnd = Timestamp.fromDate(endOfDay(new Date()));
-            // Immediate admissions are based on today's registration, where admission date is not set
-            const immediateMedQuery = query(
-                collection(db, "patients"),
-                where("registeredAt", ">=", todayStart),
-                where("registeredAt", "<=", todayEnd),
-                where("medicalAdmission.status", "in", ADMISSION_STATUSES),
-                where("medicalAdmission.date", "==", null)
-            );
-             const immediateSurgQuery = query(
-                collection(db, "patients"),
-                where("registeredAt", ">=", todayStart),
-                where("registeredAt", "<=", todayEnd),
-                where("surgicalAdmission.status", "in", ADMISSION_STATUSES),
-                where("surgicalAdmission.date", "==", null)
-            );
-
-            // Planned admissions are based on the selected date range for the admission itself
-            let plannedMedQuery, plannedSurgQuery;
-            if (range?.from) {
-                const rangeStart = Timestamp.fromDate(startOfDay(range.from));
-                const rangeEnd = Timestamp.fromDate(endOfDay(range.to || range.from));
-                plannedMedQuery = query(
-                    collection(db, "patients"),
-                    where("medicalAdmission.date", ">=", rangeStart),
-                    where("medicalAdmission.date", "<=", rangeEnd)
-                );
-                plannedSurgQuery = query(
-                    collection(db, "patients"),
-                    where("surgicalAdmission.date", ">=", rangeStart),
-                    where("surgicalAdmission.date", "<=", rangeEnd)
-                );
-            }
-
-            const queries = [getDocs(immediateMedQuery), getDocs(immediateSurgQuery)];
-            if(plannedMedQuery) queries.push(getDocs(plannedMedQuery));
-            if(plannedSurgQuery) queries.push(getDocs(plannedSurgQuery));
-
-            const snapshots = await Promise.all(queries);
+            const medicalQuery = query(collection(db, "patients"), where("medicalAdmission", "!=", null));
+            const surgicalQuery = query(collection(db, "patients"), where("surgicalAdmission", "!=", null));
+            
+            const [medicalSnapshot, surgicalSnapshot] = await Promise.all([
+                getDocs(medicalQuery),
+                getDocs(surgicalQuery)
+            ]);
 
             const requestsMap = new Map<string, Patient>();
-            snapshots.forEach((snapshot, index) => {
-                snapshot.docs.forEach(doc => {
+
+            const processSnapshot = (snapshot: any) => {
+                 snapshot.docs.forEach((doc: any) => {
                     if (!requestsMap.has(doc.id)) {
                         const data = doc.data();
-                        
-                        // For planned queries, we need to filter by status on the client
-                        if (index >= 2) { // 0, 1 are immediate queries, 2, 3 are planned
-                            const isMedical = index === 2;
-                            const admissionData = isMedical ? data.medicalAdmission : data.surgicalAdmission;
-                            if (!admissionData || !ADMISSION_STATUSES.includes(admissionData.status)) {
-                                return; // Skip if status is not relevant
-                            }
-                        }
-
-                        requestsMap.set(doc.id, { 
+                         requestsMap.set(doc.id, { 
                             id: doc.id, 
                             ...data,
                             registeredAt: (data.registeredAt as Timestamp).toDate()
                         } as Patient);
                     }
-                })
-            });
+                });
+            }
 
-            const requests = Array.from(requestsMap.values())
-                .sort((a,b) => (a.registeredAt as Date).getTime() - (b.registeredAt as Date).getTime());
+            processSnapshot(medicalSnapshot);
+            processSnapshot(surgicalSnapshot);
             
-            setAdmissionRequests(requests);
+            const requests = Array.from(requestsMap.values())
+                .sort((a,b) => (b.registeredAt as Date).getTime() - (a.registeredAt as Date).getTime());
+            
+            setAllAdmissionRequests(requests);
+
         } catch (error) {
             console.error("Error fetching admission requests:", error);
             toast({ variant: 'destructive', title: 'Error', description: 'Failed to fetch admission requests. You might need to create an index in Firestore.' });
@@ -125,8 +86,8 @@ export default function AdmissionDeskPage() {
     }, [toast]);
 
     useEffect(() => {
-        fetchAdmissionRequests(dateRange);
-    }, [fetchAdmissionRequests, dateRange]);
+        fetchAdmissionRequests();
+    }, [fetchAdmissionRequests]);
 
     const handleUpdateRequest = async (
         patientId: string, 
@@ -145,19 +106,67 @@ export default function AdmissionDeskPage() {
                 title: 'Success',
                 description: `Admission request has been updated to ${newStatus.toLowerCase()}.`,
             });
-            fetchAdmissionRequests(dateRange);
+            fetchAdmissionRequests();
         } catch (error) {
             console.error(`Error updating admission request to ${newStatus}:`, error);
             toast({ variant: 'destructive', title: 'Error', description: 'Failed to update admission request.' });
         }
     };
     
+    const filteredRequests = useMemo(() => {
+        return allAdmissionRequests.filter(patient => {
+            const checkAdmission = (admission: Plan | null | undefined) => {
+                if (!admission || !ADMISSION_STATUSES.includes(admission.status as string)) {
+                    return false;
+                }
+
+                // Immediate admissions (no date) are always checked against today
+                if (!admission.date) {
+                    const today = new Date();
+                    return isWithinInterval(patient.registeredAt as Date, {
+                        start: startOfDay(today),
+                        end: endOfDay(today)
+                    });
+                }
+
+                // Planned admissions are checked against the selected date range
+                if (dateRange?.from) {
+                    const admissionDate = (admission.date as Timestamp).toDate();
+                     return isWithinInterval(admissionDate, {
+                        start: startOfDay(dateRange.from),
+                        end: endOfDay(dateRange.to || dateRange.from)
+                    });
+                }
+                
+                return false;
+            };
+
+            return checkAdmission(patient.medicalAdmission) || checkAdmission(patient.surgicalAdmission);
+        });
+    }, [allAdmissionRequests, dateRange]);
+
+
     const renderAdmissionRow = (patient: Patient, admissionType: 'medicalAdmission' | 'surgicalAdmission') => {
         const admission = patient[admissionType] as Plan | null;
         if (!admission || !ADMISSION_STATUSES.includes(admission.status as string)) return null;
 
         const currentStatus = admission.status;
         const isActionable = currentStatus === 'REQUESTED';
+
+        // Additional check to ensure it falls in the current filter
+        const admissionDate = admission.date ? (admission.date as Timestamp).toDate() : null;
+        if(admissionDate){
+            if (!dateRange?.from || !isWithinInterval(admissionDate, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to || dateRange.from) })) {
+                return null;
+            }
+        } else {
+             if (!isWithinInterval(patient.registeredAt as Date, { start: startOfDay(new Date()), end: endOfDay(new Date()) })) {
+                 if(!dateRange || !isWithinInterval(patient.registeredAt as Date, { start: startOfDay(dateRange.from!), end: endOfDay(dateRange.to || dateRange.from!)})){
+                    return null;
+                 }
+            }
+        }
+
 
         return (
             <TableRow key={`${patient.id}-${admissionType}`}>
@@ -211,13 +220,6 @@ export default function AdmissionDeskPage() {
             </TableRow>
         );
     };
-    
-    const filteredRequests = useMemo(() => {
-        return admissionRequests.filter(p => 
-            (p.medicalAdmission && ADMISSION_STATUSES.includes(p.medicalAdmission.status as string)) ||
-            (p.surgicalAdmission && ADMISSION_STATUSES.includes(p.surgicalAdmission.status as string))
-        );
-    }, [admissionRequests]);
 
     return (
         <div className="space-y-6">
@@ -234,11 +236,8 @@ export default function AdmissionDeskPage() {
                 <CardContent>
                      <div className="flex items-center gap-2">
                         <DateRangePicker date={dateRange} onDateChange={setDateRange} />
-                        <Button onClick={() => fetchAdmissionRequests(dateRange)}>
-                            <Search className="mr-2 h-4 w-4" /> Search
-                        </Button>
                          <Button variant="outline" onClick={() => setDateRange(getTodaysDateRange())}>
-                            <X className="mr-2 h-4 w-4" /> Clear
+                            Today
                         </Button>
                     </div>
                 </CardContent>
@@ -282,3 +281,5 @@ export default function AdmissionDeskPage() {
         </div>
     );
 }
+
+    
