@@ -421,7 +421,6 @@ export default function DoctorPage() {
     );
 
     const renderPatientDetails = (patient: Patient) => {
-        const isCompleted = patient.status === 'COMPLETED';
         const isDisabled = false; // Admin can edit everything
         const notes = patientNotes[patient.id] || {};
 
@@ -703,13 +702,11 @@ export default function DoctorPage() {
                                     </div>
                                 ))}
 
-                                {!isCompleted && (
                                 <div className="flex justify-end">
                                     <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isDisabled}>
                                         <CheckCircle2 className="mr-2 h-4 w-4" /> Save & Update Status
                                     </Button>
                                 </div>
-                                )}
                             </div>
                             )}
                         </AccordionContent>
@@ -823,5 +820,7 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
 
     
