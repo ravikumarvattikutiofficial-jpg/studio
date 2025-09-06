@@ -56,5 +56,7 @@ export function useCamera() {
         }
     }, []);
 
-    return { videoRef, takePhoto, photo, clearPhoto, stopStream, getCameraPermission };
+    return { videoRef, takePhoto, photo, clearPhoto, stopStream, getCameraPermission, streamRef };
 }
+
+    

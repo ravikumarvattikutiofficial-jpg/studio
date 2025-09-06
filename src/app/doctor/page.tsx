@@ -51,9 +51,10 @@ export default function DoctorPage() {
     const [activePhotoSlot, setActivePhotoSlot] = useState<0 | 1 | null>(null);
     const [activePatientId, setActivePatientId] = useState<string | null>(null);
     const [previewImage, setPreviewImage] = useState<string | null>(null);
+    const [hasCameraPermission, setHasCameraPermission] = useState(false);
     
     const { toast } = useToast();
-    const { videoRef, takePhoto, photo, clearPhoto, stopStream, getCameraPermission } = useCamera();
+    const { videoRef, takePhoto, photo, clearPhoto, stopStream, getCameraPermission, streamRef } = useCamera();
 
     useEffect(() => {
         setCurrentDate(format(new Date(), 'MMMM dd, yyyy'));
@@ -132,6 +133,18 @@ export default function DoctorPage() {
     useEffect(() => {
         fetchData();
     }, [fetchData]);
+    
+    useEffect(() => {
+        if (isCameraDialogOpen && hasCameraPermission) {
+            const attachStream = async () => {
+                const stream = await getCameraPermission();
+                 if (videoRef.current && stream) {
+                    videoRef.current.srcObject = stream;
+                }
+            };
+            attachStream();
+        }
+    }, [isCameraDialogOpen, hasCameraPermission, getCameraPermission, videoRef]);
     
     const handleNoteChange = <K extends keyof Patient>(patientId: string, field: K, value: Patient[K]) => {
         setPatientNotes(prev => ({
@@ -331,17 +344,16 @@ export default function DoctorPage() {
         clearPhoto();
         const stream = await getCameraPermission();
         if (stream) {
-            if (videoRef.current) {
-                videoRef.current.srcObject = stream;
-            }
+            setHasCameraPermission(true);
             setActivePatientId(patientId);
             setActivePhotoSlot(slot);
             setIsCameraDialogOpen(true);
         } else {
+            setHasCameraPermission(false);
             toast({
                 variant: 'destructive',
                 title: 'Camera Access Denied',
-                description: 'Please allow camera access in your browser settings to use this feature.',
+                description: 'Please enable camera permissions in your browser settings to use this app.',
             });
         }
     };
@@ -365,6 +377,7 @@ export default function DoctorPage() {
             clearPhoto();
             setActivePhotoSlot(null);
             setActivePatientId(null);
+            setHasCameraPermission(false);
         }
         setIsCameraDialogOpen(open);
     };
@@ -774,8 +787,16 @@ export default function DoctorPage() {
                 <DialogContent>
                     <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></DialogHeader>
                     <video ref={videoRef} className="w-full aspect-video rounded-md bg-black" autoPlay muted playsInline />
+                     {!hasCameraPermission && (
+                        <Alert variant="destructive">
+                            <AlertTitle>Camera Access Required</AlertTitle>
+                            <AlertDescription>
+                                Please allow camera access to use this feature. You may need to grant permission in your browser settings.
+                            </AlertDescription>
+                        </Alert>
+                    )}
                     <DialogFooter>
-                        <Button onClick={takePhoto}>Take Photo</Button>
+                        <Button onClick={takePhoto} disabled={!hasCameraPermission}>Take Photo</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -790,3 +811,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
