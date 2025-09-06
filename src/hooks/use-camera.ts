@@ -10,7 +10,8 @@ export function useCamera() {
 
     const getCameraPermission = useCallback(async (): Promise<MediaStream | null> => {
         if (streamRef.current) {
-            return streamRef.current;
+            streamRef.current.getTracks().forEach(track => track.stop());
+            streamRef.current = null;
         }
         try {
             const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });

@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle, Info, ChevronRight } from "lucide-react";
+import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle, Info } from "lucide-react";
 import type { Patient } from '@/lib/types';
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -51,8 +51,7 @@ export default function DoctorPage() {
     const [activePhotoSlot, setActivePhotoSlot] = useState<0 | 1 | null>(null);
     const [activePatientId, setActivePatientId] = useState<string | null>(null);
     const [previewImage, setPreviewImage] = useState<string | null>(null);
-    const [cameraState, setCameraState] = useState<'idle' | 'requesting' | 'denied' | 'ready'>('idle');
-
+    
     const { toast } = useToast();
     const { videoRef, takePhoto, photo, clearPhoto, stopStream, getCameraPermission } = useCamera();
 
@@ -238,7 +237,7 @@ export default function DoctorPage() {
             handlePhotoChange(activePatientId, activePhotoSlot, photo);
             handleCameraDialogChange(false);
         }
-    }, [photo]);
+    }, [photo, activePatientId, activePhotoSlot]);
 
     const handleSave = async (patientId: string) => {
         const patientNotesForId = patientNotes[patientId];
@@ -328,27 +327,25 @@ export default function DoctorPage() {
       }
     };
     
-    const openCameraForPatient = (patientId: string, slot: 0 | 1) => {
-        setActivePatientId(patientId);
-        setActivePhotoSlot(slot);
+    const openCameraForPatient = async (patientId: string, slot: 0 | 1) => {
         clearPhoto();
-        setCameraState('requesting');
-        setIsCameraDialogOpen(true);
-    };
-    
-    useEffect(() => {
-        if (isCameraDialogOpen && cameraState === 'requesting') {
-            getCameraPermission().then(stream => {
-                if (stream && videoRef.current) {
-                    videoRef.current.srcObject = stream;
-                    setCameraState('ready');
-                } else {
-                    setCameraState('denied');
-                }
+        const stream = await getCameraPermission();
+        if (stream) {
+            if (videoRef.current) {
+                videoRef.current.srcObject = stream;
+            }
+            setActivePatientId(patientId);
+            setActivePhotoSlot(slot);
+            setIsCameraDialogOpen(true);
+        } else {
+            toast({
+                variant: 'destructive',
+                title: 'Camera Access Denied',
+                description: 'Please allow camera access in your browser settings to use this feature.',
             });
         }
-    }, [isCameraDialogOpen, cameraState, getCameraPermission, videoRef]);
-
+    };
+    
 
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, patientId: string, slot: 0 | 1) => {
         const file = e.target.files?.[0];
@@ -368,7 +365,6 @@ export default function DoctorPage() {
             clearPhoto();
             setActivePhotoSlot(null);
             setActivePatientId(null);
-            setCameraState('idle');
         }
         setIsCameraDialogOpen(open);
     };
@@ -777,27 +773,10 @@ export default function DoctorPage() {
             <Dialog open={isCameraDialogOpen} onOpenChange={handleCameraDialogChange}>
                 <DialogContent>
                     <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></DialogHeader>
-                     {cameraState === 'denied' ? (
-                        <Alert variant="destructive">
-                            <AlertTriangle className="h-4 w-4" />
-                            <AlertTitle>Camera Access Denied</AlertTitle>
-                            <AlertDescription>
-                                Please allow camera access in your browser settings to use this feature.
-                            </AlertDescription>
-                        </Alert>
-                    ) : cameraState === 'requesting' ? (
-                        <div className="flex items-center justify-center p-4">
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            <span>Requesting camera access...</span>
-                        </div>
-                    ) : (
-                         <>
-                            <video ref={videoRef} className="w-full aspect-video rounded-md bg-black" autoPlay muted playsInline />
-                            <DialogFooter>
-                                <Button onClick={takePhoto} disabled={cameraState !== 'ready'}>Take Photo</Button>
-                            </DialogFooter>
-                        </>
-                    )}
+                    <video ref={videoRef} className="w-full aspect-video rounded-md bg-black" autoPlay muted playsInline />
+                    <DialogFooter>
+                        <Button onClick={takePhoto}>Take Photo</Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
             
@@ -810,5 +789,4 @@ export default function DoctorPage() {
 
         </div>
     );
-
-    
+}
