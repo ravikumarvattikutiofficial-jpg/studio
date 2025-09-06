@@ -2,39 +2,22 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { useToast } from './use-toast';
 
 export function useCamera() {
-    const { toast } = useToast();
     const videoRef = useRef<HTMLVideoElement>(null);
     const [photo, setPhoto] = useState<string | null>(null);
     const [stream, setStream] = useState<MediaStream | null>(null);
-    const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
 
-    const getCameraPermission = useCallback(async () => {
-        // Reset state before asking for permission
-        setHasCameraPermission(null);
-
-        if (stream) return;
-
+    const getCameraPermission = useCallback(async (): Promise<MediaStream | null> => {
         try {
             const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
             setStream(mediaStream);
-            setHasCameraPermission(true);
-            if (videoRef.current) {
-                videoRef.current.srcObject = mediaStream;
-            }
+            return mediaStream;
         } catch (error) {
             console.error('Error accessing camera:', error);
-            setHasCameraPermission(false);
-            // The doctor page will show a specific alert. A toast is a bit redundant.
-            // toast({
-            //     variant: 'destructive',
-            //     title: 'Camera Access Denied',
-            //     description: 'Please enable camera permissions in your browser settings.',
-            // });
+            return null;
         }
-    }, [stream]);
+    }, []);
     
     useEffect(() => {
         if (stream && videoRef.current) {
@@ -68,13 +51,14 @@ export function useCamera() {
     const stopStream = useCallback(() => {
         if (stream) {
             stream.getTracks().forEach(track => track.stop());
+            setStream(null);
         }
-        setStream(null);
         if (videoRef.current) {
             videoRef.current.srcObject = null;
         }
-        setHasCameraPermission(null);
     }, [stream]);
 
-    return { videoRef, takePhoto, photo, clearPhoto, hasCameraPermission, stopStream, getCameraPermission };
+    return { videoRef, takePhoto, photo, clearPhoto, stopStream, getCameraPermission };
 }
+
+    

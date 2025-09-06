@@ -51,9 +51,10 @@ export default function DoctorPage() {
     const [activePhotoSlot, setActivePhotoSlot] = useState<0 | 1 | null>(null);
     const [activePatientId, setActivePatientId] = useState<string | null>(null);
     const [previewImage, setPreviewImage] = useState<string | null>(null);
+    const [cameraState, setCameraState] = useState<'idle' | 'requesting' | 'denied' | 'ready'>('idle');
 
     const { toast } = useToast();
-    const { videoRef, takePhoto, photo, clearPhoto, hasCameraPermission, stopStream, getCameraPermission } = useCamera();
+    const { videoRef, takePhoto, photo, clearPhoto, stopStream, getCameraPermission } = useCamera();
 
     useEffect(() => {
         setCurrentDate(format(new Date(), 'MMMM dd, yyyy'));
@@ -327,11 +328,22 @@ export default function DoctorPage() {
       }
     };
     
-    const openCameraForPatient = (patientId: string, slot: 0 | 1) => {
+    const openCameraForPatient = async (patientId: string, slot: 0 | 1) => {
         setActivePatientId(patientId);
         setActivePhotoSlot(slot);
         clearPhoto();
+        setCameraState('requesting');
+        
+        // Open dialog immediately to show requesting state
         setIsCameraDialogOpen(true);
+
+        const stream = await getCameraPermission();
+        if (stream && videoRef.current) {
+            videoRef.current.srcObject = stream;
+            setCameraState('ready');
+        } else {
+            setCameraState('denied');
+        }
     };
 
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, patientId: string, slot: 0 | 1) => {
@@ -347,22 +359,15 @@ export default function DoctorPage() {
     };
 
     const handleCameraDialogChange = (open: boolean) => {
-        setIsCameraDialogOpen(open);
         if (!open) {
             stopStream();
             clearPhoto();
             setActivePhotoSlot(null);
             setActivePatientId(null);
+            setCameraState('idle');
         }
+        setIsCameraDialogOpen(open);
     };
-    
-    useEffect(() => {
-        // Trigger camera permission request only when the dialog is opened
-        if (isCameraDialogOpen) {
-            getCameraPermission();
-        }
-    }, [isCameraDialogOpen, getCameraPermission]);
-
 
     const renderHeader = () => (
         <Card className="shadow-sm sticky top-0 z-10 bg-background/95 backdrop-blur-sm rounded-none border-x-0 border-t-0">
@@ -768,7 +773,7 @@ export default function DoctorPage() {
             <Dialog open={isCameraDialogOpen} onOpenChange={handleCameraDialogChange}>
                 <DialogContent>
                     <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></DialogHeader>
-                    {hasCameraPermission === false ? (
+                    {cameraState === 'denied' ? (
                         <Alert variant="destructive">
                             <AlertTriangle className="h-4 w-4" />
                             <AlertTitle>Camera Access Denied</AlertTitle>
@@ -776,7 +781,7 @@ export default function DoctorPage() {
                                 Please allow camera access in your browser settings to use this feature.
                             </AlertDescription>
                         </Alert>
-                    ) : hasCameraPermission === null ? (
+                    ) : cameraState === 'requesting' ? (
                         <div className="flex items-center justify-center p-4">
                             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                             <span>Requesting camera access...</span>
@@ -785,7 +790,7 @@ export default function DoctorPage() {
                          <>
                             <video ref={videoRef} className="w-full aspect-video rounded-md bg-black" autoPlay muted playsInline />
                             <DialogFooter>
-                                <Button onClick={takePhoto}>Take Photo</Button>
+                                <Button onClick={takePhoto} disabled={cameraState !== 'ready'}>Take Photo</Button>
                             </DialogFooter>
                         </>
                     )}
@@ -802,3 +807,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
