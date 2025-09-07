@@ -41,3 +41,29 @@ export type Patient = {
   medicalAdmission?: Plan | null;
   surgicalAdmission?: Plan | null;
 };
+
+export const AppPermissions = {
+    'front-office': 'Front Office',
+    'doctor': 'Doctor View',
+    'lab': 'Lab',
+    'radiology': 'Radiology',
+    'pharmacy': 'Pharmacy',
+    'admission-desk': 'Admission Desk',
+    'admin': 'Admin',
+} as const;
+
+export type AppPage = keyof typeof AppPermissions;
+
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  permissions: {
+    [K in AppPage]?: {
+      read: boolean;
+      write: boolean;
+    }
+  };
+  departmentAccess?: 'ALL' | string; // 'ALL' or a specific department name
+  locked: boolean;
+}

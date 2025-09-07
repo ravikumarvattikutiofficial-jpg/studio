@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PlusCircle, Trash2, UserPlus, Users, Upload, Settings } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, UserPlus, Users, Upload, Settings, ShieldCheck, KeyRound, Edit, Lock } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import {
   AlertDialog,
@@ -23,6 +23,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
+import { AppPermissions, AppPage, UserProfile } from '@/lib/types';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 
 
 interface Department {
@@ -274,7 +279,7 @@ export default function AdminPage() {
 
   return (
     <div className="space-y-4">
-        <Accordion type="single" collapsible className="w-full">
+        <Accordion type="single" collapsible className="w-full" defaultValue='item-1'>
             <AccordionItem value="item-1">
                 <AccordionTrigger>
                     <div className="flex items-center gap-3">
@@ -438,8 +443,85 @@ export default function AdminPage() {
                     </div>
                 </AccordionContent>
             </AccordionItem>
+             <AccordionItem value="item-2">
+                <AccordionTrigger>
+                    <div className="flex items-center gap-3">
+                        <ShieldCheck className="w-6 h-6 text-primary" />
+                        <div>
+                            <h3 className="text-lg font-semibold">User & Permission Management</h3>
+                            <p className="text-sm text-muted-foreground">Create users, assign roles, and manage access.</p>
+                        </div>
+                    </div>
+                </AccordionTrigger>
+                <AccordionContent>
+                   <div className="space-y-8 pt-4">
+                       <Card className="shadow-lg">
+                           <CardHeader>
+                               <CardTitle>Create New User</CardTitle>
+                               <CardDescription>Create a new user account and set their initial permissions.</CardDescription>
+                           </CardHeader>
+                           <CardContent className="space-y-4">
+                               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <Input placeholder="User Email" type="email" />
+                                    <Input placeholder="Password" type="password" />
+                               </div>
+                               <div>
+                                   <Label className="font-semibold text-sm">Page Permissions</Label>
+                                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 p-4 border rounded-md">
+                                        {(Object.keys(AppPermissions) as AppPage[]).map((key) => (
+                                            <div key={key} className="space-y-2">
+                                                <Label className="font-medium">{AppPermissions[key]}</Label>
+                                                <div className="flex items-center gap-4">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <Checkbox id={`${key}-read`} />
+                                                        <Label htmlFor={`${key}-read`} className="text-xs font-normal">View</Label>
+                                                    </div>
+                                                     <div className="flex items-center gap-1.5">
+                                                        <Checkbox id={`${key}-write`}/>
+                                                        <Label htmlFor={`${key}-write`} className="text-xs font-normal">Edit</Label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                   </div>
+                               </div>
+                               <div className="space-y-2">
+                                    <Label className="font-semibold text-sm">Doctor View Department Access</Label>
+                                    <Select>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select Department Access (Optional)" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="ALL">All Departments</SelectItem>
+                                            {departments.map(dept => (
+                                                <SelectItem key={dept.id} value={dept.name}>{dept.name}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <p className="text-xs text-muted-foreground">
+                                        Only applies if "Doctor View" permission is given. Restricts the user to a specific department.
+                                    </p>
+                               </div>
+                               <Button><UserPlus className="mr-2 h-4 w-4" /> Create User</Button>
+                           </CardContent>
+                       </Card>
+
+                       <Card className="shadow-lg">
+                           <CardHeader>
+                               <CardTitle>Existing Users</CardTitle>
+                               <CardDescription>Manage permissions, lock accounts, or change passwords for existing users.</CardDescription>
+                           </CardHeader>
+                           <CardContent>
+                                {/* Placeholder for user list */}
+                                <div className="border rounded-md p-4 text-center text-muted-foreground">
+                                    User list will be displayed here once Firebase Authentication is integrated.
+                                </div>
+                           </CardContent>
+                       </Card>
+                   </div>
+                </AccordionContent>
+            </AccordionItem>
         </Accordion>
     </div>
   );
-
-    
+}
