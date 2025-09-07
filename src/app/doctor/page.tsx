@@ -384,11 +384,11 @@ export default function DoctorPage() {
                 finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED' };
             }
 
-            const hasPendingAdmission = 
-                (!!finalPatientData.medicalAdmission && finalPatientData.medicalAdmission.status === 'REQUESTED') || 
-                (!!finalPatientData.surgicalAdmission && finalPatientData.surgicalAdmission.status === 'REQUESTED') ||
-                (!!patientDataFromState.medicalAdmission && ['REQUESTED', 'ADMITTED'].includes(patientDataFromState.medicalAdmission.status as string)) ||
-                (!!patientDataFromState.surgicalAdmission && ['REQUESTED', 'ADMITTED'].includes(patientDataFromState.surgicalAdmission.status as string));
+            const existingAdmission = patientDataFromState.medicalAdmission || patientDataFromState.surgicalAdmission;
+            const newAdmission = finalPatientData.medicalAdmission || finalPatientData.surgicalAdmission;
+
+            const hasPendingAdmission = (newAdmission && newAdmission.status === 'REQUESTED') || 
+                                      (existingAdmission && ['REQUESTED', 'ADMITTED'].includes(existingAdmission.status as string));
 
 
             if (
@@ -537,9 +537,9 @@ export default function DoctorPage() {
         
         const showInitialSaveButton = !isInitialConsultSaved;
         const showReviewButton = isReviewing;
-        const isReviewButtonDisabled = (wasLabRequested && !isLabReportCompleted && patient.labTests?.status !== 'CANCELLED') || 
-                                       (wasRadiologyRequested && !isRadiologyReportCompleted && patient.radiology?.plan?.status !== 'CANCELLED') ||
-                                       !areAllReportsReady;
+        const isReviewButtonDisabled = isCurrentlySaving || 
+                                       (wasLabRequested && !isLabReportCompleted && patient.labTests?.status !== 'CANCELLED') || 
+                                       (wasRadiologyRequested && !isRadiologyReportCompleted && patient.radiology?.plan?.status !== 'CANCELLED');
 
         return (
             <Card key={patient.id} className="mb-4 shadow-sm" >
@@ -881,7 +881,7 @@ export default function DoctorPage() {
                                         </Button>
                                     )}
                                     {showReviewButton && (
-                                        <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isReviewButtonDisabled || isCurrentlySaving}>
+                                        <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isReviewButtonDisabled}>
                                             {isCurrentlySaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                                             Review Reports
                                         </Button>
@@ -1009,9 +1009,3 @@ export default function DoctorPage() {
         </div>
     );
 }
-
-    
-
-    
-
-    
