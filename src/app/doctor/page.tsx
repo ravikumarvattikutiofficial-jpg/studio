@@ -512,11 +512,11 @@ export default function DoctorPage() {
                                 <CardDescription className="text-xs">{currentDate}</CardDescription>
                             </div>
                         </div>
-                         <div className="flex gap-2 flex-wrap justify-end">
-                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed: {totalCompleted}</Badge>
-                            <Badge variant="destructive" className="text-xs">Pending: {totalPending}</Badge>
-                            {totalLabPending > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending: {totalLabPending}</Badge>}
-                            {totalRadiologyPending > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending: {totalRadiologyPending}</Badge>}
+                         <div className="flex gap-1 sm:gap-2 flex-wrap justify-end">
+                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs px-1.5 py-0.5 sm:px-2.5 sm:py-0.5">Completed: {totalCompleted}</Badge>
+                            <Badge variant="destructive" className="text-xs px-1.5 py-0.5 sm:px-2.5 sm:py-0.5">Pending: {totalPending}</Badge>
+                            {totalLabPending > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs px-1.5 py-0.5 sm:px-2.5 sm:py-0.5">Lab Pending: {totalLabPending}</Badge>}
+                            {totalRadiologyPending > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs px-1.5 py-0.5 sm:px-2.5 sm:py-0.5">Radiology Pending: {totalRadiologyPending}</Badge>}
                         </div>
                     </div>
                 </CardHeader>
@@ -573,40 +573,40 @@ export default function DoctorPage() {
 
 
         return (
-            <Card key={patient.id} className="mb-4 shadow-sm" >
+            <Card key={patient.id} className="mb-2 shadow-sm" >
                 <Accordion type="single" collapsible onValueChange={(value) => { if (value) initializeNotes(patient); }}>
                     <AccordionItem value={patient.id} className="border-b-0">
                         <AccordionTrigger className="p-2 hover:no-underline text-sm font-medium">
-                            <div className="flex items-center justify-between w-full">
-                                <div className="flex items-center gap-2">
-                                    <User className="h-4 w-4 text-muted-foreground"/>
-                                    <span>{patient.patientName} ({patient.umrno})</span>
+                            <div className="flex items-center justify-between w-full gap-2">
+                                <div className="flex items-center gap-2 truncate">
+                                    <User className="h-4 w-4 text-muted-foreground flex-shrink-0"/>
+                                    <span className="truncate text-xs sm:text-sm">{patient.patientName} ({patient.umrno})</span>
                                 </div>
-                                <div className="flex items-center gap-2 flex-wrap justify-end">
+                                <div className="flex items-center gap-1 sm:gap-2 flex-wrap justify-end flex-shrink-0">
                                      {patient.status === 'COMPLETED' ? (
-                                        <Badge variant="default" className="bg-green-600 text-white">COMPLETED</Badge>
+                                        <Badge variant="default" className="bg-green-600 text-white text-xs">DONE</Badge>
                                     ) : (
                                         <>
-                                            {!patient.doctorHasSaved && <Badge variant="destructive" className="text-xs">Pending Consult</Badge>}
+                                            {!patient.doctorHasSaved && <Badge variant="destructive" className="text-xs px-1.5">Consult</Badge>}
                                             
-                                            {patient.labTests?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending</Badge>}
-                                            {patient.labTests?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Completed</Badge>}
+                                            {patient.labTests?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs px-1.5">Lab</Badge>}
+                                            {patient.labTests?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs px-1.5">Lab Done</Badge>}
 
-                                            {patient.radiology?.plan?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending</Badge>}
-                                            {patient.radiology?.plan?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Completed</Badge>}
+                                            {patient.radiology?.plan?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs px-1.5">Radio</Badge>}
+                                            {patient.radiology?.plan?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs px-1.5">Radio Done</Badge>}
                                         </>
                                     )}
-                                    <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'} className="text-xs">{patient.appointmentType}</Badge>
+                                    <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'} className="text-xs px-1.5">{patient.appointmentType}</Badge>
                                 </div>
                             </div>
                         </AccordionTrigger>
-                        <AccordionContent className="p-4 border-t bg-secondary/20">
-                            <div className="space-y-6">
+                        <AccordionContent className="p-2 sm:p-4 border-t bg-secondary/20">
+                            <div className="space-y-4">
                                 
                                 {/* Prescription */}
-                                <div className="space-y-3">
-                                    <Label className="font-semibold flex items-center gap-2"><Camera className="h-4 w-4" /> Prescription Upload</Label>
-                                    <div className="flex gap-4">
+                                <div className="space-y-2">
+                                    <Label className="font-semibold flex items-center gap-2 text-xs sm:text-sm"><Camera className="h-4 w-4" /> Prescription Upload</Label>
+                                    <div className="flex gap-2">
                                         {[0, 1].map(slot => (
                                             <div key={slot} className="w-16 h-16 border rounded-md relative group bg-background flex items-center justify-center">
                                                 {(notes.prescriptionImages?.[slot] || patient.prescriptionImages?.[slot]) ? (
@@ -641,7 +641,7 @@ export default function DoctorPage() {
                                 </div>
 
                                 {/* Pharmacy */}
-                                <div className="space-y-3">
+                                <div className="space-y-2">
                                     <div className="flex items-center gap-2">
                                         <Checkbox 
                                             id={`${patient.id}-pharmacy`} 
@@ -654,7 +654,7 @@ export default function DoctorPage() {
                                 </div>
                                 
                                 {/* Lab Tests */}
-                                 <div className="space-y-3">
+                                 <div className="space-y-2">
                                     <div className="flex items-center gap-2">
                                         <Checkbox 
                                             id={`${patient.id}-labTests`} 
@@ -662,7 +662,7 @@ export default function DoctorPage() {
                                             onCheckedChange={(checked) => handleNoteChange(patient.id, 'labTests', checked ? { status: null, plan: { status: 'IMMEDIATE', date: null } } : { status: null, plan: null })}
                                             disabled={isInitialConsultSaved}
                                         />
-                                        <Label htmlFor={`${patient.id}-labTests`} className="font-semibold flex items-center gap-2"><FlaskConical className="h-4 w-4" /> Lab Tests</Label>
+                                        <Label htmlFor={`${patient.id}-labTests`} className="font-semibold flex items-center gap-2 text-sm"><FlaskConical className="h-4 w-4" /> Lab Tests</Label>
                                     </div>
                                     {!!notes.labTests?.plan && (
                                     <div className="pt-2 pl-6">
@@ -686,7 +686,7 @@ export default function DoctorPage() {
                                                 <PopoverTrigger asChild>
                                                     <Button
                                                         variant={"outline"}
-                                                        className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.labTests as any)?.plan?.date && "text-muted-foreground")}
+                                                        className={cn("w-full sm:w-[240px] pl-3 text-left font-normal mt-2", !(notes.labTests as any)?.plan?.date && "text-muted-foreground")}
                                                         disabled={isInitialConsultSaved}
                                                     >
                                                         {(notes.labTests as any)?.plan?.date ? (
@@ -713,7 +713,7 @@ export default function DoctorPage() {
                                 </div>
 
                                 {/* Radiology */}
-                                <div className="space-y-3">
+                                <div className="space-y-2">
                                     <div className="flex items-center gap-2">
                                         <Checkbox
                                             id={`${patient.id}-radiology-main`}
@@ -723,7 +723,7 @@ export default function DoctorPage() {
                                             }}
                                             disabled={isInitialConsultSaved}
                                         />
-                                        <Label htmlFor={`${patient.id}-radiology-main`} className="font-semibold flex items-center gap-2"><Atom className="h-4 w-4" /> Radiology</Label>
+                                        <Label htmlFor={`${patient.id}-radiology-main`} className="font-semibold flex items-center gap-2 text-sm"><Atom className="h-4 w-4" /> Radiology</Label>
                                     </div>
                                     <div className="grid grid-cols-2 md:grid-cols-3 gap-2 pl-6">
                                         {RADIOLOGY_TESTS.map(test => (
@@ -760,7 +760,7 @@ export default function DoctorPage() {
                                                     <PopoverTrigger asChild>
                                                         <Button
                                                             variant={"outline"}
-                                                            className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.radiology as any)?.plan?.date && "text-muted-foreground")}
+                                                            className={cn("w-full sm:w-[240px] pl-3 text-left font-normal mt-2", !(notes.radiology as any)?.plan?.date && "text-muted-foreground")}
                                                             disabled={isInitialConsultSaved}
                                                         >
                                                             {(notes.radiology as any)?.plan?.date ? (
@@ -788,7 +788,7 @@ export default function DoctorPage() {
 
 
                                 {/* Admissions */}
-                                <div className="space-y-3">
+                                <div className="space-y-2">
                                     <div className="flex items-center gap-2">
                                         <Checkbox 
                                             id={`${patient.id}-medicalAdmission`} 
@@ -796,7 +796,7 @@ export default function DoctorPage() {
                                             onCheckedChange={() => handleAdmissionChange(patient.id, 'medicalAdmission')}
                                             disabled={!canEditAdmissions || !!notes.surgicalAdmission}
                                         />
-                                        <Label htmlFor={`${patient.id}-medicalAdmission`} className="font-semibold flex items-center gap-2"><Hospital className="h-4 w-4" /> Medical Admission</Label>
+                                        <Label htmlFor={`${patient.id}-medicalAdmission`} className="font-semibold flex items-center gap-2 text-sm"><Hospital className="h-4 w-4" /> Medical Admission</Label>
                                     </div>
                                     {!!notes.medicalAdmission && (
                                         <div className="pl-6">
@@ -820,7 +820,7 @@ export default function DoctorPage() {
                                                 <PopoverTrigger asChild>
                                                     <Button
                                                         variant={"outline"}
-                                                        className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.medicalAdmission as any)?.date && "text-muted-foreground")}
+                                                        className={cn("w-full sm:w-[240px] pl-3 text-left font-normal mt-2", !(notes.medicalAdmission as any)?.date && "text-muted-foreground")}
                                                         disabled={!canEditAdmissions}
                                                     >
                                                         {(notes.medicalAdmission as any)?.date ? (
@@ -845,7 +845,7 @@ export default function DoctorPage() {
                                         </div>
                                     )}
                                 </div>
-                                <div className="space-y-3">
+                                <div className="space-y-2">
                                     <div className="flex items-center gap-2">
                                         <Checkbox 
                                             id={`${patient.id}-surgicalAdmission`} 
@@ -853,7 +853,7 @@ export default function DoctorPage() {
                                             onCheckedChange={() => handleAdmissionChange(patient.id, 'surgicalAdmission')}
                                             disabled={!canEditAdmissions || !!notes.medicalAdmission}
                                         />
-                                        <Label htmlFor={`${patient.id}-surgicalAdmission`} className="font-semibold flex items-center gap-2"><Scissors className="h-4 w-4" /> Surgical Admission</Label>
+                                        <Label htmlFor={`${patient.id}-surgicalAdmission`} className="font-semibold flex items-center gap-2 text-sm"><Scissors className="h-4 w-4" /> Surgical Admission</Label>
                                     </div>
                                     {!!notes.surgicalAdmission && (
                                         <div className="pl-6">
@@ -877,7 +877,7 @@ export default function DoctorPage() {
                                                 <PopoverTrigger asChild>
                                                     <Button
                                                         variant={"outline"}
-                                                        className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.surgicalAdmission as any)?.date && "text-muted-foreground")}
+                                                        className={cn("w-full sm:w-[240px] pl-3 text-left font-normal mt-2", !(notes.surgicalAdmission as any)?.date && "text-muted-foreground")}
                                                         disabled={!canEditAdmissions}
                                                     >
                                                         {(notes.surgicalAdmission as any)?.date ? (
@@ -944,43 +944,43 @@ export default function DoctorPage() {
         <div className="h-full flex flex-col">
             {renderHeader()}
             
-            <div className="flex-grow overflow-y-auto p-2">
+            <div className="flex-grow overflow-y-auto p-1 sm:p-2">
                  <Accordion type="single" collapsible className="w-full space-y-2">
                     {departments.map(dept => (
                         <Card key={dept.id} className="shadow-sm">
                             <AccordionItem value={dept.id} className="border-b-0">
-                                <AccordionTrigger className="p-3 hover:no-underline text-base font-semibold">
-                                     <div className="flex justify-between items-center w-full">
-                                        <div className="flex flex-col items-start gap-1">
-                                            <h3 className="text-primary">{dept.name}</h3>
-                                            <Badge>
-                                                {dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'}
-                                            </Badge>
+                                <AccordionTrigger className="p-2 hover:no-underline text-sm sm:text-base font-semibold">
+                                     <div className="flex justify-between items-center w-full gap-2">
+                                        <div className="flex flex-col items-start gap-1 truncate">
+                                            <h3 className="text-primary truncate font-bold text-sm">{dept.name}</h3>
+                                            <span className="text-xs text-muted-foreground">
+                                                ({dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'})
+                                            </span>
                                         </div>
-                                        <div className="flex gap-1 flex-wrap justify-end">
-                                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">C: {dept.completedCount}</Badge>
-                                            <Badge variant="destructive" className="text-xs">P: {dept.pendingCount}</Badge>
-                                            {dept.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">LP: {dept.labPendingCount}</Badge>}
-                                            {dept.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">RP: {dept.radiologyPendingCount}</Badge>}
+                                        <div className="flex gap-1 flex-wrap justify-end flex-shrink-0">
+                                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs px-1.5 py-0.5">C: {dept.completedCount}</Badge>
+                                            <Badge variant="destructive" className="text-xs px-1.5 py-0.5">P: {dept.pendingCount}</Badge>
+                                            {dept.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs px-1.5 py-0.5">LP: {dept.labPendingCount}</Badge>}
+                                            {dept.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs px-1.5 py-0.5">RP: {dept.radiologyPendingCount}</Badge>}
                                         </div>
                                     </div>
                                 </AccordionTrigger>
-                                <AccordionContent className="p-4 border-t bg-secondary/30">
+                                <AccordionContent className="p-2 sm:p-4 border-t bg-secondary/30">
                                     <Accordion type="single" collapsible className="w-full space-y-2">
                                         {dept.doctors.map(doctor => (
                                             <AccordionItem value={doctor.id} key={doctor.id} className="border rounded-md bg-background">
-                                                <AccordionTrigger className="p-3 hover:no-underline text-sm font-semibold">
-                                                     <div className="flex justify-between items-center w-full">
-                                                        <span>Dr. {doctor.name}</span>
-                                                         <div className="flex gap-1 flex-wrap justify-end">
-                                                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">C: {doctor.completedCount}</Badge>
-                                                            <Badge variant="destructive" className="text-xs">P: {doctor.pendingCount}</Badge>
-                                                            {doctor.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">LP: {doctor.labPendingCount}</Badge>}
-                                                            {doctor.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">RP: {doctor.radiologyPendingCount}</Badge>}
+                                                <AccordionTrigger className="p-2 sm:p-3 hover:no-underline text-sm font-semibold">
+                                                     <div className="flex justify-between items-center w-full gap-2">
+                                                        <span className="truncate">Dr. {doctor.name}</span>
+                                                         <div className="flex gap-1 flex-wrap justify-end flex-shrink-0">
+                                                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs px-1.5 py-0.5">C: {doctor.completedCount}</Badge>
+                                                            <Badge variant="destructive" className="text-xs px-1.5 py-0.5">P: {doctor.pendingCount}</Badge>
+                                                            {doctor.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs px-1.5 py-0.5">LP: {doctor.labPendingCount}</Badge>}
+                                                            {doctor.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs px-1.5 py-0.5">RP: {doctor.radiologyPendingCount}</Badge>}
                                                          </div>
                                                      </div>
                                                 </AccordionTrigger>
-                                                <AccordionContent className="px-4 pt-2 border-t">
+                                                <AccordionContent className="px-2 pb-2 sm:px-4 pt-2 border-t">
                                                      <div className="space-y-2">
                                                         {doctor.patients.map(patient => renderPatientDetails(patient))}
                                                     </div>
@@ -1028,5 +1028,7 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
 
     
