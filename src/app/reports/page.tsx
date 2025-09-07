@@ -12,7 +12,7 @@ import { Loader2, Users, Calendar, PieChart, ClipboardCheck, UserCheck, UserPlus
 import { startOfDay, endOfDay } from 'date-fns';
 import { DateRangePicker } from '@/components/date-range-picker';
 import { DateRange } from 'react-day-picker';
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, LabelList } from 'recharts';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const getTodaysDateRange = (): DateRange => {
@@ -188,11 +188,13 @@ export default function ReportsPage() {
                             </CardHeader>
                             <CardContent>
                                 <ResponsiveContainer width="100%" height={300}>
-                                    <BarChart data={reportData.departmentCounts} layout="vertical" margin={{ left: 20, right: 20 }}>
+                                    <BarChart data={reportData.departmentCounts} layout="vertical" margin={{ left: 20, right: 30 }}>
                                         <XAxis type="number" hide />
-                                        <YAxis dataKey="name" type="category" width={100} tickLine={false} axisLine={false} />
+                                        <YAxis dataKey="name" type="category" width={100} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" fontSize={12} />
                                         <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}/>
-                                        <Bar dataKey="count" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
+                                        <Bar dataKey="count" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]}>
+                                            <LabelList dataKey="count" position="right" offset={10} className="fill-foreground" fontSize={12} />
+                                        </Bar>
                                     </BarChart>
                                 </ResponsiveContainer>
                             </CardContent>
@@ -230,5 +232,3 @@ export default function ReportsPage() {
         </div>
     );
 }
-
-    
