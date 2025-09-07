@@ -181,22 +181,30 @@ export default function ReportsPage() {
                     </div>
 
                     <div className="grid gap-6 md:grid-cols-2">
-                        {/* Department-wise Chart */}
+                        {/* Department-wise Table */}
                         <Card>
                             <CardHeader>
                                 <CardTitle>Patients by Department</CardTitle>
                             </CardHeader>
                             <CardContent>
-                                <ResponsiveContainer width="100%" height={300}>
-                                    <BarChart data={reportData.departmentCounts} layout="vertical" margin={{ left: 20, right: 30 }}>
-                                        <XAxis type="number" hide />
-                                        <YAxis dataKey="name" type="category" width={100} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                                        <Tooltip cursor={{ fill: 'hsl(var(--muted))' }} contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))' }}/>
-                                        <Bar dataKey="count" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]}>
-                                            <LabelList dataKey="count" position="right" offset={10} className="fill-foreground" fontSize={12} />
-                                        </Bar>
-                                    </BarChart>
-                                </ResponsiveContainer>
+                               <div className="max-h-[300px] overflow-y-auto">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Department Name</TableHead>
+                                                <TableHead className="text-right">Patient Count</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {reportData.departmentCounts.map(dept => (
+                                                <TableRow key={dept.name}>
+                                                    <TableCell className="font-medium">{dept.name}</TableCell>
+                                                    <TableCell className="text-right">{dept.count}</TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </div>
                             </CardContent>
                         </Card>
 
