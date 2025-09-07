@@ -29,6 +29,9 @@ interface Doctor {
     name: string;
     department: string;
     patients: Patient[];
+    completedCount: number;
+    pendingCount: number;
+    reviewPendingCount: number;
 }
 
 interface Department {
@@ -92,7 +95,7 @@ export default function DoctorPage() {
             ]);
             
             const allPatients = patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
-            const allDoctors = doctorSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Omit<Doctor, 'patients'>));
+            const allDoctors = doctorSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Omit<Doctor, 'patients' | 'completedCount' | 'pendingCount' | 'reviewPendingCount'>));
 
             const patientsByDoctor: Record<string, Patient[]> = {};
             allPatients.forEach(p => {
@@ -105,30 +108,50 @@ export default function DoctorPage() {
             
              const depts = deptSnapshot.docs.map(deptDoc => {
                 const deptName = deptDoc.data().name.toUpperCase();
-                let completedCount = 0;
-                let pendingCount = 0;
-                let reviewPendingCount = 0;
-
+                
                 const doctorsInDept = allDoctors
                     .filter(d => d.department.toUpperCase() === deptName)
                     .map(d => {
                         const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.patientName));
+                        
+                        let completedCount = 0;
+                        let pendingCount = 0;
+                        let reviewPendingCount = 0;
+                        doctorPatients.forEach(p => {
+                            if (p.status === 'COMPLETED') completedCount++;
+                            else if (p.status === 'PENDING' && p.reviewPending) reviewPendingCount++;
+                            else if (p.status === 'PENDING') pendingCount++;
+                        });
+
                         return {
                             ...d,
-                            patients: doctorPatients
+                            patients: doctorPatients,
+                            completedCount,
+                            pendingCount,
+                            reviewPendingCount
                         }
                     })
                     .filter(d => d.patients.length > 0);
 
                 const allDeptPatients = doctorsInDept.flatMap(d => d.patients);
-                 allDeptPatients.forEach(p => {
-                    if (p.status === 'PENDING' && p.reviewPending) reviewPendingCount++;
-                    else if (p.status === 'PENDING') pendingCount++;
-                });
-                
-                completedCount = allDeptPatients.filter(p => p.status === 'COMPLETED').length;
+                let deptCompletedCount = 0;
+                let deptPendingCount = 0;
+                let deptReviewPendingCount = 0;
 
-                return { id: deptDoc.id, name: deptName, doctors: doctorsInDept, completedCount, pendingCount, reviewPendingCount };
+                 allDeptPatients.forEach(p => {
+                    if (p.status === 'COMPLETED') deptCompletedCount++;
+                    else if (p.status === 'PENDING' && p.reviewPending) deptReviewPendingCount++;
+                    else if (p.status === 'PENDING') deptPendingCount++;
+                });
+
+                return { 
+                    id: deptDoc.id, 
+                    name: deptName, 
+                    doctors: doctorsInDept, 
+                    completedCount: deptCompletedCount, 
+                    pendingCount: deptPendingCount, 
+                    reviewPendingCount: deptReviewPendingCount
+                };
             }).filter(d => d.doctors.flatMap(doc => doc.patients).length > 0);
 
 
@@ -421,12 +444,12 @@ export default function DoctorPage() {
 
     const renderHeader = () => (
         <Card className="shadow-sm sticky top-0 z-10 bg-background/95 backdrop-blur-sm rounded-none border-x-0 border-t-0">
-            <CardHeader className="p-3">
+            <CardHeader className="p-2">
                 <div className="flex justify-between items-center">
                     <div className="flex items-center gap-2">
-                        <Stethoscope className="w-6 h-6 text-primary" />
+                        <Stethoscope className="w-5 h-5 text-primary" />
                         <div>
-                            <CardTitle className="text-base font-headline">Doctor's Rota</CardTitle>
+                            <CardTitle className="text-sm font-headline">Doctor's Rota</CardTitle>
                             <CardDescription className="text-xs">{currentDate}</CardDescription>
                         </div>
                     </div>
@@ -474,7 +497,7 @@ export default function DoctorPage() {
                             </div>
                         </AccordionTrigger>
                         <AccordionContent className="p-4 border-t bg-secondary/20">
-                            {showReviewBanner ? (
+                            {showReviewBanner && !isCompleted ? (
                                 <div className="flex flex-col items-center justify-center gap-4 p-4 bg-amber-50 border border-amber-200 rounded-lg">
                                     <AlertTriangle className="h-8 w-8 text-amber-500" />
                                     <h3 className="text-lg font-semibold">Review Required</h3>
@@ -799,7 +822,11 @@ export default function DoctorPage() {
                                                 <AccordionTrigger className="p-3 hover:no-underline text-sm font-semibold">
                                                      <div className="flex justify-between items-center w-full">
                                                         <span>Dr. {doctor.name}</span>
-                                                        <Badge variant="secondary">{doctor.patients.length} Patient{doctor.patients.length === 1 ? '' : 's'}</Badge>
+                                                         <div className="flex gap-2 flex-wrap justify-end">
+                                                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">C: {doctor.completedCount}</Badge>
+                                                            <Badge variant="destructive" className="text-xs">P: {doctor.pendingCount}</Badge>
+                                                            {doctor.reviewPendingCount > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">R: {doctor.reviewPendingCount}</Badge>}
+                                                         </div>
                                                      </div>
                                                 </AccordionTrigger>
                                                 <AccordionContent className="px-4 pt-2 border-t">
@@ -820,7 +847,7 @@ export default function DoctorPage() {
             {/* Dialogs */}
             <Dialog open={isCameraDialogOpen} onOpenChange={handleCameraDialogChange}>
                 <DialogContent>
-                    <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></DialogHeader>
+                    <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></Header>
                     <video ref={videoRef} className="w-full aspect-video rounded-md bg-black" autoPlay muted playsInline />
                      {!hasCameraPermission && (
                         <Alert variant="destructive">
@@ -838,7 +865,7 @@ export default function DoctorPage() {
             
             <Dialog open={!!previewImage} onOpenChange={(open) => !open && setPreviewImage(null)}>
                 <DialogContent className="max-w-3xl">
-                    <DialogHeader><DialogTitle>Prescription Preview</DialogTitle></DialogHeader>
+                    <DialogHeader><DialogTitle>Prescription Preview</DialogTitle></Header>
                     {previewImage && <Image src={previewImage} alt="Prescription Preview" width={800} height={600} style={{ objectFit: 'contain', width: '100%', height: 'auto' }} />}
                 </DialogContent>
             </Dialog>
@@ -846,5 +873,3 @@ export default function DoctorPage() {
         </div>
     );
 }
-
-    
