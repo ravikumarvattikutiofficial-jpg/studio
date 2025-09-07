@@ -86,6 +86,7 @@ export default function AdminPage() {
   // Edit User State
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [editedEmployeeId, setEditedEmployeeId] = useState('');
   const [editedUserPermissions, setEditedUserPermissions] = useState(initialPermissions);
   const [editedSelectedDepartments, setEditedSelectedDepartments] = useState<Record<string, boolean>>({});
   const [isUpdatingUser, setIsUpdatingUser] = useState(false);
@@ -118,6 +119,7 @@ export default function AdminPage() {
 
   const openEditDialog = (user: UserProfile) => {
     setEditingUser(user);
+    setEditedEmployeeId(user.employeeId);
     setEditedUserPermissions(user.permissions || initialPermissions);
     const initialDeptSelection: Record<string, boolean> = {};
     if (user.departmentAccess) {
@@ -157,8 +159,11 @@ export default function AdminPage() {
     setEditedSelectedDepartments(newSelected);
   };
 
-  const handleUpdateUserPermissions = async () => {
-    if (!editingUser) return;
+  const handleUpdateUser = async () => {
+    if (!editingUser || !editedEmployeeId) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Employee ID cannot be empty.' });
+        return;
+    }
     setIsUpdatingUser(true);
     
     const selectedDeptNames = departments
@@ -168,10 +173,11 @@ export default function AdminPage() {
     try {
         const userRef = doc(db, 'users', editingUser.uid);
         await updateDoc(userRef, {
+            employeeId: editedEmployeeId,
             permissions: editedUserPermissions,
             departmentAccess: selectedDeptNames
         });
-        toast({ title: "Success", description: `Permissions for ${editingUser.email} updated.` });
+        toast({ title: "Success", description: `Details for ${editingUser.email} updated.` });
         setIsEditDialogOpen(false);
         setEditingUser(null);
         fetchData();
@@ -801,7 +807,7 @@ export default function AdminPage() {
                                                     <TableCell className="text-right">
                                                         <div className="flex gap-2 justify-end">
                                                             <Button variant="outline" size="sm" onClick={() => openEditDialog(user)} disabled={user.uid === adminProfile?.uid}>
-                                                                <Edit className="mr-2 h-4 w-4" /> Permissions
+                                                                <Edit className="mr-2 h-4 w-4" /> Edit
                                                             </Button>
                                                             <AlertDialog>
                                                                 <AlertDialogTrigger asChild>
@@ -858,12 +864,21 @@ export default function AdminPage() {
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
             <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
-                <DialogTitle>Edit Permissions for {editingUser?.email}</DialogTitle>
+                <DialogTitle>Edit User: {editingUser?.email}</DialogTitle>
                 <DialogDescription>
-                    Adjust page access and department restrictions for this user.
+                    Adjust Employee ID, page access, and department restrictions for this user.
                 </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="edit-employee-id" className="font-semibold text-sm">Employee ID</Label>
+                        <Input 
+                            id="edit-employee-id"
+                            value={editedEmployeeId}
+                            onChange={(e) => setEditedEmployeeId(e.target.value)}
+                            placeholder="e.g., RCH1234"
+                        />
+                    </div>
                     <div>
                         <Label className="font-semibold text-sm">Page Permissions</Label>
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-2 p-4 border rounded-md">
@@ -921,7 +936,7 @@ export default function AdminPage() {
                 </div>
                 <DialogFooter>
                 <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
-                <Button onClick={handleUpdateUserPermissions} disabled={isUpdatingUser}>
+                <Button onClick={handleUpdateUser} disabled={isUpdatingUser}>
                     {isUpdatingUser && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Save Changes
                 </Button>
