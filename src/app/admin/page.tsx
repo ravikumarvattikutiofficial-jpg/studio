@@ -54,6 +54,23 @@ export default function AdminPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const { toast } = useToast();
+  const [selectedDepartments, setSelectedDepartments] = useState<Record<string, boolean>>({});
+
+  const handleDepartmentSelection = (deptId: string) => {
+    setSelectedDepartments(prev => ({ ...prev, [deptId]: !prev[deptId] }));
+  };
+
+  const handleSelectAllDepartments = () => {
+    const areAllSelected = departments.every(dept => selectedDepartments[dept.id]);
+    const newSelected: Record<string, boolean> = {};
+    if (!areAllSelected) {
+      departments.forEach(dept => {
+        newSelected[dept.id] = true;
+      });
+    }
+    setSelectedDepartments(newSelected);
+  };
+
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
@@ -486,21 +503,33 @@ export default function AdminPage() {
                                    </div>
                                </div>
                                <div className="space-y-2">
-                                    <Label className="font-semibold text-sm">Doctor View Department Access</Label>
-                                    <Select>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select Department Access (Optional)" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="ALL">All Departments</SelectItem>
-                                            {departments.map(dept => (
-                                                <SelectItem key={dept.id} value={dept.name}>{dept.name}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <p className="text-xs text-muted-foreground">
-                                        Only applies if "Doctor View" permission is given. Restricts the user to a specific department.
-                                    </p>
+                                   <Label className="font-semibold text-sm">Doctor View Department Access</Label>
+                                   <div className="p-4 border rounded-md space-y-2">
+                                       <div className="flex items-center justify-between">
+                                           <Label htmlFor="select-all-depts" className="font-medium">All Departments</Label>
+                                           <Checkbox
+                                               id="select-all-depts"
+                                               onCheckedChange={handleSelectAllDepartments}
+                                               checked={departments.length > 0 && departments.every(dept => selectedDepartments[dept.id])}
+                                           />
+                                       </div>
+                                       <hr />
+                                       <div className="grid grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto">
+                                           {departments.map(dept => (
+                                               <div key={dept.id} className="flex items-center gap-2">
+                                                   <Checkbox
+                                                       id={`dept-${dept.id}`}
+                                                       checked={!!selectedDepartments[dept.id]}
+                                                       onCheckedChange={() => handleDepartmentSelection(dept.id)}
+                                                   />
+                                                   <Label htmlFor={`dept-${dept.id}`} className="text-sm font-normal">{dept.name}</Label>
+                                               </div>
+                                           ))}
+                                       </div>
+                                   </div>
+                                   <p className="text-xs text-muted-foreground">
+                                       Only applies if "Doctor View" permission is given. Restricts the user to specific departments.
+                                   </p>
                                </div>
                                <Button><UserPlus className="mr-2 h-4 w-4" /> Create User</Button>
                            </CardContent>
