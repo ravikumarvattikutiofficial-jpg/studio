@@ -31,6 +31,8 @@ interface Doctor {
     patients: Patient[];
     completedCount: number;
     pendingCount: number;
+    labPendingCount: number;
+    radiologyPendingCount: number;
     labReviewCount: number;
     radiologyReviewCount: number;
 }
@@ -41,9 +43,12 @@ interface Department {
     doctors: Doctor[];
     completedCount: number;
     pendingCount: number;
+    labPendingCount: number;
+    radiologyPendingCount: number;
     labReviewCount: number;
     radiologyReviewCount: number;
 }
+
 
 const RADIOLOGY_TESTS = ["CT", "X-RAY", "PET-CT", "MRI", "ULTRASOUND"];
 
@@ -96,7 +101,7 @@ export default function DoctorPage() {
             ]);
             
             const allPatients = patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
-            const allDoctors = doctorSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Omit<Doctor, 'patients' | 'completedCount' | 'pendingCount' | 'labReviewCount' | 'radiologyReviewCount'>));
+            const allDoctors = doctorSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Omit<Doctor, 'patients' | 'completedCount' | 'pendingCount' | 'labReviewCount' | 'radiologyReviewCount' | 'labPendingCount' | 'radiologyPendingCount'>));
 
             const patientsByDoctor: Record<string, Patient[]> = {};
             allPatients.forEach(p => {
@@ -117,21 +122,22 @@ export default function DoctorPage() {
                         
                         let completedCount = 0;
                         let pendingCount = 0;
+                        let labPendingCount = 0;
+                        let radiologyPendingCount = 0;
                         let labReviewCount = 0;
                         let radiologyReviewCount = 0;
 
                         doctorPatients.forEach(p => {
                             if (p.status === 'COMPLETED') {
                                 completedCount++;
-                            } else if (p.status === 'PENDING') {
+                            } else { // PENDING status
                                 if (!p.doctorHasSaved) {
                                     pendingCount++;
-                                }
-                                if (p.doctorHasSaved && p.labTests?.status === 'COMPLETED') {
-                                    labReviewCount++;
-                                }
-                                if (p.doctorHasSaved && p.radiology?.plan?.status === 'COMPLETED') {
-                                    radiologyReviewCount++;
+                                } else {
+                                    if (p.labTests?.status === 'REQUESTED') labPendingCount++;
+                                    if (p.radiology?.plan?.status === 'REQUESTED') radiologyPendingCount++;
+                                    if (p.labTests?.status === 'COMPLETED') labReviewCount++;
+                                    if (p.radiology?.plan?.status === 'COMPLETED') radiologyReviewCount++;
                                 }
                             }
                         });
@@ -141,6 +147,8 @@ export default function DoctorPage() {
                             patients: doctorPatients,
                             completedCount,
                             pendingCount,
+                            labPendingCount,
+                            radiologyPendingCount,
                             labReviewCount,
                             radiologyReviewCount
                         }
@@ -149,12 +157,16 @@ export default function DoctorPage() {
 
                 let deptCompletedCount = 0;
                 let deptPendingCount = 0;
+                let deptLabPendingCount = 0;
+                let deptRadiologyPendingCount = 0;
                 let deptLabReviewCount = 0;
                 let deptRadiologyReviewCount = 0;
 
                 doctorsInDept.forEach(doc => {
                     deptCompletedCount += doc.completedCount;
                     deptPendingCount += doc.pendingCount;
+                    deptLabPendingCount += doc.labPendingCount;
+                    deptRadiologyPendingCount += doc.radiologyPendingCount;
                     deptLabReviewCount += doc.labReviewCount;
                     deptRadiologyReviewCount += doc.radiologyReviewCount;
                 });
@@ -164,7 +176,9 @@ export default function DoctorPage() {
                     name: deptName, 
                     doctors: doctorsInDept, 
                     completedCount: deptCompletedCount, 
-                    pendingCount: deptPendingCount, 
+                    pendingCount: deptPendingCount,
+                    labPendingCount: deptLabPendingCount,
+                    radiologyPendingCount: deptRadiologyPendingCount,
                     labReviewCount: deptLabReviewCount,
                     radiologyReviewCount: deptRadiologyReviewCount
                 };
@@ -458,6 +472,8 @@ export default function DoctorPage() {
     const renderHeader = () => {
         const totalCompleted = departments.reduce((acc, d) => acc + d.completedCount, 0);
         const totalPending = departments.reduce((acc, d) => acc + d.pendingCount, 0);
+        const totalLabPending = departments.reduce((acc, d) => acc + d.labPendingCount, 0);
+        const totalRadiologyPending = departments.reduce((acc, d) => acc + d.radiologyPendingCount, 0);
         const totalLabReviews = departments.reduce((acc, d) => acc + d.labReviewCount, 0);
         const totalRadiologyReviews = departments.reduce((acc, d) => acc + d.radiologyReviewCount, 0);
 
@@ -473,18 +489,12 @@ export default function DoctorPage() {
                             </div>
                         </div>
                         <div className="flex gap-2 flex-wrap justify-end">
-                             <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">
-                               Completed: {totalCompleted}
-                            </Badge>
-                            <Badge variant="destructive" className="text-xs">
-                               Pending: {totalPending}
-                            </Badge>
-                            {totalLabReviews > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">
-                               Lab Review: {totalLabReviews}
-                            </Badge>}
-                             {totalRadiologyReviews > 0 && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">
-                               Radiology Review: {totalRadiologyReviews}
-                            </Badge>}
+                             <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed: {totalCompleted}</Badge>
+                            <Badge variant="destructive" className="text-xs">Pending: {totalPending}</Badge>
+                            {totalLabPending > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending: {totalLabPending}</Badge>}
+                            {totalRadiologyPending > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending: {totalRadiologyPending}</Badge>}
+                            {totalLabReviews > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Review: {totalLabReviews}</Badge>}
+                            {totalRadiologyReviews > 0 && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Review: {totalRadiologyReviews}</Badge>}
                         </div>
                     </div>
                 </CardHeader>
@@ -509,8 +519,13 @@ export default function DoctorPage() {
                                 <div className="flex items-center gap-2">
                                     {patient.status === 'COMPLETED' && <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed</Badge>}
                                     {patient.status === 'PENDING' && !patient.doctorHasSaved && <Badge variant="destructive" className="text-xs">Pending</Badge>}
-                                    {patient.status === 'PENDING' && patient.doctorHasSaved && patient.labTests?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Review</Badge>}
-                                    {patient.status === 'PENDING' && patient.doctorHasSaved && patient.radiology?.plan?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Review</Badge>}
+                                    
+                                    {patient.doctorHasSaved && patient.labTests?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending</Badge>}
+                                    {patient.doctorHasSaved && patient.radiology?.plan?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending</Badge>}
+
+                                    {patient.doctorHasSaved && patient.labTests?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Review</Badge>}
+                                    {patient.doctorHasSaved && patient.radiology?.plan?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Review</Badge>}
+
                                     <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'} className="text-xs">{patient.appointmentType}</Badge>
                                 </div>
                             </div>
@@ -629,8 +644,20 @@ export default function DoctorPage() {
 
                                 {/* Radiology */}
                                 <div className="space-y-3">
-                                    <Label className="font-semibold flex items-center gap-2"><Atom className="h-4 w-4" /> Radiology</Label>
-                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                                    <div className="flex items-center gap-2">
+                                        <Checkbox
+                                            id={`${patient.id}-radiology-main`}
+                                            checked={(notes.radiology?.tests || []).length > 0}
+                                            onCheckedChange={(checked) => {
+                                                if (!checked) {
+                                                    handleNoteChange(patient.id, 'radiology', { tests: [], plan: null });
+                                                }
+                                            }}
+                                            disabled={isDisabled}
+                                        />
+                                        <Label htmlFor={`${patient.id}-radiology-main`} className="font-semibold flex items-center gap-2"><Atom className="h-4 w-4" /> Radiology</Label>
+                                    </div>
+                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2 pl-6">
                                         {RADIOLOGY_TESTS.map(test => (
                                             <div key={test} className="flex items-center gap-2">
                                                 <Checkbox 
@@ -644,7 +671,7 @@ export default function DoctorPage() {
                                         ))}
                                     </div>
                                     {((notes.radiology?.tests || []).length > 0) && (
-                                        <div className="pt-2 pl-4">
+                                        <div className="pt-2 pl-6">
                                             <RadioGroup
                                                 value={(notes.radiology?.plan as any)?.status || 'IMMEDIATE'}
                                                 onValueChange={(value) => handlePlanChange(patient.id, 'radiology', 'status', value as 'IMMEDIATE' | 'PLANNED')}
@@ -819,9 +846,11 @@ export default function DoctorPage() {
                                                 {dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'}
                                             </Badge>
                                         </div>
-                                        <div className="flex gap-2 flex-wrap justify-end">
+                                        <div className="flex gap-1 flex-wrap justify-end">
                                             <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">C: {dept.completedCount}</Badge>
                                             <Badge variant="destructive" className="text-xs">P: {dept.pendingCount}</Badge>
+                                            {dept.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">LP: {dept.labPendingCount}</Badge>}
+                                            {dept.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">RP: {dept.radiologyPendingCount}</Badge>}
                                             {dept.labReviewCount > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">LR: {dept.labReviewCount}</Badge>}
                                             {dept.radiologyReviewCount > 0 && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">RR: {dept.radiologyReviewCount}</Badge>}
                                         </div>
@@ -834,9 +863,11 @@ export default function DoctorPage() {
                                                 <AccordionTrigger className="p-3 hover:no-underline text-sm font-semibold">
                                                      <div className="flex justify-between items-center w-full">
                                                         <span>Dr. {doctor.name}</span>
-                                                         <div className="flex gap-2 flex-wrap justify-end">
+                                                         <div className="flex gap-1 flex-wrap justify-end">
                                                             <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">C: {doctor.completedCount}</Badge>
                                                             <Badge variant="destructive" className="text-xs">P: {doctor.pendingCount}</Badge>
+                                                            {doctor.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">LP: {doctor.labPendingCount}</Badge>}
+                                                            {doctor.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">RP: {doctor.radiologyPendingCount}</Badge>}
                                                             {doctor.labReviewCount > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">LR: {doctor.labReviewCount}</Badge>}
                                                              {doctor.radiologyReviewCount > 0 && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">RR: {doctor.radiologyReviewCount}</Badge>}
                                                          </div>
