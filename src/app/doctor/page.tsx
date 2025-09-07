@@ -64,13 +64,12 @@ export default function DoctorPage() {
     const [currentDate, setCurrentDate] = useState('');
     const [patientNotes, setPatientNotes] = useState<Record<string, Partial<Patient>>>({});
     const [isCameraDialogOpen, setIsCameraDialogOpen] = useState(false);
-    const [activePhotoSlot, setActivePhotoSlot] = useState<0 | 1 | null>(null);
     const [activePatientId, setActivePatientId] = useState<string | null>(null);
     const [previewImage, setPreviewImage] = useState<string | null>(null);
     const [hasCameraPermission, setHasCameraPermission] = useState(false);
     
     const { toast } = useToast();
-    const { videoRef, takePhoto, photo, clearPhoto, stopStream, getCameraPermission, streamRef } = useCamera();
+    const { videoRef, takePhoto, photo, clearPhoto, stopStream, getCameraPermission } = useCamera();
 
     useEffect(() => {
         setCurrentDate(format(new Date(), 'MMMM dd, yyyy'));
@@ -122,12 +121,17 @@ export default function DoctorPage() {
                         let radiologyReviewCount = 0;
 
                         doctorPatients.forEach(p => {
-                            if (p.status === 'COMPLETED') completedCount++;
-                            else if (p.status === 'PENDING') {
-                                if (p.labTests?.status === 'COMPLETED') labReviewCount++;
-                                if (p.radiology?.plan?.status === 'COMPLETED') radiologyReviewCount++;
-                                if (p.labTests?.status !== 'COMPLETED' && p.radiology?.plan?.status !== 'COMPLETED') {
-                                     pendingCount++;
+                            if (p.status === 'COMPLETED') {
+                                completedCount++;
+                            } else if (p.status === 'PENDING') {
+                                if (!p.doctorHasSaved) {
+                                    pendingCount++;
+                                }
+                                if (p.labTests?.status === 'COMPLETED') {
+                                    labReviewCount++;
+                                }
+                                if (p.radiology?.plan?.status === 'COMPLETED') {
+                                    radiologyReviewCount++;
                                 }
                             }
                         });
@@ -181,16 +185,32 @@ export default function DoctorPage() {
     }, [fetchData]);
     
     useEffect(() => {
-        if (isCameraDialogOpen && hasCameraPermission) {
-            const attachStream = async () => {
+        const setupCamera = async () => {
+             if (isCameraDialogOpen) {
                 const stream = await getCameraPermission();
-                 if (videoRef.current && stream) {
-                    videoRef.current.srcObject = stream;
+                if (stream) {
+                    setHasCameraPermission(true);
+                    if (videoRef.current) {
+                        videoRef.current.srcObject = stream;
+                    }
+                } else {
+                    setHasCameraPermission(false);
+                     toast({
+                        variant: 'destructive',
+                        title: 'Camera Access Denied',
+                        description: 'Please enable camera permissions in your browser settings to use this app.',
+                    });
                 }
-            };
-            attachStream();
-        }
-    }, [isCameraDialogOpen, hasCameraPermission, getCameraPermission, videoRef]);
+            }
+        };
+        setupCamera();
+
+        return () => {
+            if (isCameraDialogOpen) {
+                stopStream();
+            }
+        };
+    }, [isCameraDialogOpen, getCameraPermission, stopStream, toast, videoRef]);
     
     const handleNoteChange = <K extends keyof Patient>(patientId: string, field: K, value: Patient[K]) => {
         setPatientNotes(prev => ({
@@ -205,7 +225,7 @@ export default function DoctorPage() {
     const handlePhotoChange = (patientId: string, slot: 0 | 1, dataUrl: string | null) => {
         setPatientNotes(prev => {
             const currentImages = prev[patientId]?.prescriptionImages || [null, null];
-            const newImages = [...currentImages];
+            const newImages = [...currentImages] as [string | null, string | null];
             newImages[slot] = dataUrl;
             return {
                 ...prev,
@@ -292,11 +312,17 @@ export default function DoctorPage() {
     };
     
     useEffect(() => {
-        if (photo && activePatientId && activePhotoSlot !== null) {
-            handlePhotoChange(activePatientId, activePhotoSlot, photo);
+        if (photo && activePatientId !== null) {
+            const notes = patientNotes[activePatientId] || {};
+            const currentImages = notes.prescriptionImages || [null, null];
+            const availableSlot = currentImages.findIndex(img => img === null) as 0 | 1 | -1;
+            
+            if (availableSlot !== -1) {
+                handlePhotoChange(activePatientId, availableSlot, photo);
+            }
             handleCameraDialogChange(false);
         }
-    }, [photo, activePatientId, activePhotoSlot]);
+    }, [photo, activePatientId, patientNotes]);
 
     const handleSave = async (patientId: string) => {
         const patientNotesForId = patientNotes[patientId];
@@ -383,8 +409,8 @@ export default function DoctorPage() {
       }
     };
     
-    const openCameraForPatient = async (patientId: string) => {
-        const notes = patientNotes[patientId] || patient;
+    const openCameraForPatient = (patientId: string) => {
+        const notes = patientNotes[patientId] || {};
         const currentImages = notes.prescriptionImages || [null, null];
         const availableSlot = currentImages.findIndex(img => img === null) as 0 | 1 | -1;
 
@@ -392,29 +418,17 @@ export default function DoctorPage() {
              toast({ variant: 'destructive', title: 'No Slots', description: 'Both prescription photo slots are full.' });
             return;
         }
-
+        
         clearPhoto();
-        const stream = await getCameraPermission();
-        if (stream) {
-            setHasCameraPermission(true);
-            setActivePatientId(patientId);
-            setActivePhotoSlot(availableSlot);
-            setIsCameraDialogOpen(true);
-        } else {
-            setHasCameraPermission(false);
-            toast({
-                variant: 'destructive',
-                title: 'Camera Access Denied',
-                description: 'Please enable camera permissions in your browser settings to use this app.',
-            });
-        }
+        setActivePatientId(patientId);
+        setIsCameraDialogOpen(true);
     };
     
 
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, patientId: string) => {
         const file = e.target.files?.[0];
         if (file) {
-            const notes = patientNotes[patientId] || patient;
+            const notes = patientNotes[patientId] || {};
             const currentImages = notes.prescriptionImages || [null, null];
             const availableSlot = currentImages.findIndex(img => img === null) as 0 | 1 | -1;
 
@@ -436,14 +450,14 @@ export default function DoctorPage() {
         if (!open) {
             stopStream();
             clearPhoto();
-            setActivePhotoSlot(null);
             setActivePatientId(null);
-            setHasCameraPermission(false);
         }
         setIsCameraDialogOpen(open);
     };
 
     const renderHeader = () => {
+        const totalCompleted = departments.reduce((acc, d) => acc + d.completedCount, 0);
+        const totalPending = departments.reduce((acc, d) => acc + d.pendingCount, 0);
         const totalLabReviews = departments.reduce((acc, d) => acc + d.labReviewCount, 0);
         const totalRadiologyReviews = departments.reduce((acc, d) => acc + d.radiologyReviewCount, 0);
 
@@ -459,11 +473,11 @@ export default function DoctorPage() {
                             </div>
                         </div>
                         <div className="flex gap-2 flex-wrap justify-end">
-                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">
-                               Completed: {departments.reduce((acc, d) => acc + d.completedCount, 0)}
+                             <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">
+                               Completed: {totalCompleted}
                             </Badge>
                             <Badge variant="destructive" className="text-xs">
-                               Pending: {departments.reduce((acc, d) => acc + d.pendingCount, 0)}
+                               Pending: {totalPending}
                             </Badge>
                             {totalLabReviews > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">
                                Lab Review: {totalLabReviews}
@@ -494,9 +508,9 @@ export default function DoctorPage() {
                                 </div>
                                 <div className="flex items-center gap-2">
                                     {patient.status === 'COMPLETED' && <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed</Badge>}
-                                    {patient.status === 'PENDING' && patient.labTests?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Review</Badge>}
-                                    {patient.status === 'PENDING' && patient.radiology?.plan?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Review</Badge>}
-                                    {patient.status === 'PENDING' && !patient.labTests?.status && !patient.radiology?.plan?.status && <Badge variant="destructive" className="text-xs">Pending</Badge>}
+                                    {patient.status === 'PENDING' && !patient.doctorHasSaved && <Badge variant="destructive" className="text-xs">Pending</Badge>}
+                                    {patient.status === 'PENDING' && patient.doctorHasSaved && patient.labTests?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Review</Badge>}
+                                    {patient.status === 'PENDING' && patient.doctorHasSaved && patient.radiology?.plan?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Review</Badge>}
                                     <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'} className="text-xs">{patient.appointmentType}</Badge>
                                 </div>
                             </div>
@@ -529,10 +543,13 @@ export default function DoctorPage() {
                                         ))}
                                     </div>
                                     <div className="flex gap-2 items-center">
-                                        <Button variant="outline" size="sm" onClick={() => openCameraForPatient(patient.id)} disabled={isDisabled}><Camera className="mr-2 h-4 w-4"/> Camera</Button>
-                                        <Button asChild variant="outline" size="sm" disabled={isDisabled}>
-                                            <Label htmlFor={`file-upload-${patient.id}`}><Upload className="mr-2 h-4 w-4" /> File
-                                            <input id={`file-upload-${patient.id}`} type="file" accept="image/*" className="sr-only" onChange={(e) => handleFileSelect(e, patient.id)} disabled={isDisabled}/>
+                                        <Button variant="outline" size="sm" onClick={() => openCameraForPatient(patient.id)} disabled={isDisabled || (notes.prescriptionImages || [null, null]).every(img => img !== null)}>
+                                            <Camera className="mr-2 h-4 w-4"/> Camera
+                                        </Button>
+                                        <Button asChild variant="outline" size="sm" disabled={isDisabled || (notes.prescriptionImages || [null, null]).every(img => img !== null)}>
+                                            <Label className="cursor-pointer">
+                                                <Upload className="mr-2 h-4 w-4" /> File
+                                                <input type="file" accept="image/*" className="sr-only" onChange={(e) => handleFileSelect(e, patient.id)} disabled={isDisabled}/>
                                             </Label>
                                         </Button>
                                     </div>
@@ -552,7 +569,7 @@ export default function DoctorPage() {
                                 </div>
                                 
                                 {/* Lab Tests */}
-                                <div className="space-y-3">
+                                 <div className="space-y-3">
                                     <div className="flex items-center gap-2">
                                         <Checkbox 
                                             id={`${patient.id}-labTests`} 
@@ -679,7 +696,7 @@ export default function DoctorPage() {
                                     { id: 'medicalAdmission', title: 'Medical Admission', icon: Hospital, field: 'medicalAdmission' as const },
                                     { id: 'surgicalAdmission', title: 'Surgical Admission', icon: Scissors, field: 'surgicalAdmission' as const },
                                 ].map(plan => (
-                                    <div key={plan.id} className="space-y-3">
+                                     <div key={plan.id} className="space-y-3">
                                         <div className="flex items-center gap-2">
                                             <Checkbox 
                                             id={`${patient.id}-${plan.field}`} 
@@ -739,13 +756,13 @@ export default function DoctorPage() {
                                 ))}
                                 
                                 <div className="flex justify-end gap-2">
-                                     {patient.status === 'PENDING' && !isDisabled && (
+                                     {!isDisabled && (
                                         <Button size="sm" onClick={() => handleSave(patient.id)}>
                                             <CheckCircle2 className="mr-2 h-4 w-4" /> Save & Update Status
                                         </Button>
                                     )}
 
-                                    {patient.status === 'PENDING' && areAllTestsCompleted(patient) && (patient.labTests?.status === 'COMPLETED' || patient.radiology?.plan?.status === 'COMPLETED') && (
+                                    {patient.status === 'PENDING' && isDisabled && areAllTestsCompleted(patient) && (
                                         <Button size="sm" onClick={() => handleMarkCompleted(patient.id)}>
                                             Mark as Completed
                                         </Button>
@@ -844,15 +861,20 @@ export default function DoctorPage() {
             <Dialog open={isCameraDialogOpen} onOpenChange={handleCameraDialogChange}>
                 <DialogContent>
                     <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></DialogHeader>
-                    <video ref={videoRef} className="w-full aspect-video rounded-md bg-black" autoPlay muted playsInline />
-                     {!hasCameraPermission && (
-                        <Alert variant="destructive">
-                            <AlertTitle>Camera Access Required</AlertTitle>
-                            <AlertDescription>
-                                Please allow camera access to use this feature. You may need to grant permission in your browser settings.
-                            </AlertDescription>
-                        </Alert>
-                    )}
+                    <div className="relative">
+                        <video ref={videoRef} className="w-full aspect-video rounded-md bg-black" autoPlay muted playsInline />
+                        {!hasCameraPermission && (
+                             <div className="absolute inset-0 flex items-center justify-center bg-black/80">
+                                <Alert variant="destructive" className="w-auto">
+                                    <AlertTriangle className="h-4 w-4" />
+                                    <AlertTitle>Camera Access Required</AlertTitle>
+                                    <AlertDescription>
+                                        Please allow camera access.
+                                    </AlertDescription>
+                                </Alert>
+                            </div>
+                        )}
+                    </div>
                     <DialogFooter>
                         <Button onClick={takePhoto} disabled={!hasCameraPermission}>Take Photo</Button>
                     </DialogFooter>
@@ -868,3 +890,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
