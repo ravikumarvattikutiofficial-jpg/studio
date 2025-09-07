@@ -221,6 +221,23 @@ export default function DoctorPage() {
             }
         }));
     };
+
+    const handleAdmissionChange = (patientId: string, admissionType: 'medicalAdmission' | 'surgicalAdmission') => {
+        setPatientNotes(prev => {
+            const currentNotes = prev[patientId] || {};
+            const medicalAdmission = admissionType === 'medicalAdmission' ? { status: 'IMMEDIATE', date: null } : null;
+            const surgicalAdmission = admissionType === 'surgicalAdmission' ? { status: 'IMMEDIATE', date: null } : null;
+
+            return {
+                ...prev,
+                [patientId]: {
+                    ...currentNotes,
+                    medicalAdmission,
+                    surgicalAdmission,
+                }
+            };
+        });
+    };
     
     const handlePhotoChange = (patientId: string, slot: 0 | 1, dataUrl: string | null) => {
         setPatientNotes(prev => {
@@ -361,11 +378,13 @@ export default function DoctorPage() {
         }
         
         // Set final status
-        const allServicesResolved = areAllServicesResolved({ ...patientDataFromState, ...finalPatientData });
-        const hasNewAdmissionRequest = finalPatientData.medicalAdmission || finalPatientData.surgicalAdmission;
-        
-        if (allServicesResolved && !hasNewAdmissionRequest) {
-            finalPatientData.status = 'COMPLETED';
+        const isServicePending = (status: string | undefined | null) => status === 'REQUESTED' || status === 'PENDING';
+        const updatedPatientDataForStatus = { ...patientDataFromState, ...finalPatientData };
+        const hasPendingAdmission = isServicePending(updatedPatientDataForStatus.medicalAdmission?.status) || isServicePending(updatedPatientDataForStatus.surgicalAdmission?.status);
+
+        if (!isInitialSave && !hasPendingAdmission) {
+             finalPatientData.status = 'COMPLETED';
+             toast({ title: 'Success', description: 'Patient consultation completed.' });
         } else {
             finalPatientData.status = 'PENDING';
         }
@@ -386,31 +405,6 @@ export default function DoctorPage() {
         }
     };
     
-     const handleMarkCompleted = async (patientId: string) => {
-        const patientRef = doc(db, 'patients', patientId);
-        try {
-            await updateDoc(patientRef, {
-                status: 'COMPLETED'
-            });
-            toast({ title: 'Success', description: 'Patient consultation completed.' });
-            fetchData();
-        } catch (error) {
-            console.error('Failed to mark as completed:', error);
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not update patient status.' });
-        }
-    };
-    
-    const areAllServicesResolved = (patient: Patient): boolean => {
-        const isServicePending = (status: string | undefined | null) => status === 'REQUESTED' || status === 'PENDING';
-    
-        const hasPendingLab = isServicePending(patient.labTests?.status);
-        const hasPendingRadiology = isServicePending(patient.radiology?.plan?.status);
-        const hasPendingMedicalAdmission = isServicePending(patient.medicalAdmission?.status);
-        const hasPendingSurgicalAdmission = isServicePending(patient.surgicalAdmission?.status);
-    
-        return !hasPendingLab && !hasPendingRadiology && !hasPendingMedicalAdmission && !hasPendingSurgicalAdmission;
-    };
-
     const initializeNotes = (patient: Patient) => {
       if (!patientNotes[patient.id]) {
         setPatientNotes(prev => ({
@@ -504,8 +498,8 @@ export default function DoctorPage() {
     }
 
     const renderPatientDetails = (patient: Patient) => {
-        const isInitialConsultSaved = !!patient.doctorHasSaved;
         const notes = patientNotes[patient.id] || patient;
+        const isInitialConsultSaved = !!patient.doctorHasSaved;
         
         const wasLabRequested = !!patient.labTests;
         const wasRadiologyRequested = !!patient.radiology && patient.radiology.tests.length > 0;
@@ -519,16 +513,15 @@ export default function DoctorPage() {
 
         const isReviewing = isInitialConsultSaved && areAllReportsReady && patient.status !== 'COMPLETED';
 
-        const isMedicalAdmissionAdvised = !!patient.medicalAdmission;
-        const isSurgicalAdmissionAdvised = !!patient.surgicalAdmission;
+        const hasAdvisedMedical = !!patient.medicalAdmission;
+        const hasAdvisedSurgical = !!patient.surgicalAdmission;
         
-        const medicalAdmissionEditable = isReviewing && !isMedicalAdmissionAdvised && !isSurgicalAdmissionAdvised;
-        const surgicalAdmissionEditable = isReviewing && !isSurgicalAdmissionAdvised && !isMedicalAdmissionAdvised;
-
-        const showSaveButton = !isInitialConsultSaved || isReviewing;
-        const saveButtonLabel = !isInitialConsultSaved ? 'Save & Update Status' : 'Review Reports';
-        const isSaveDisabled = isReviewing && !areAllReportsReady;
-
+        const medicalAdmissionEditable = isReviewing && !hasAdvisedMedical && !hasAdvisedSurgical;
+        const surgicalAdmissionEditable = isReviewing && !hasAdvisedSurgical && !hasAdvisedMedical;
+        
+        const showInitialSaveButton = !isInitialConsultSaved;
+        const showReviewButton = isReviewing;
+        const isReviewButtonDisabled = (wasLabRequested && !isLabReportCompleted) || (wasRadiologyRequested && !isRadiologyReportCompleted);
 
         return (
             <Card key={patient.id} className="mb-4 shadow-sm" >
@@ -745,47 +738,43 @@ export default function DoctorPage() {
                                 </div>
 
 
-                                {[
-                                    { id: 'medicalAdmission', title: 'Medical Admission', icon: Hospital, field: 'medicalAdmission' as const, editable: medicalAdmissionEditable },
-                                    { id: 'surgicalAdmission', title: 'Surgical Admission', icon: Scissors, field: 'surgicalAdmission' as const, editable: surgicalAdmissionEditable },
-                                ].map(plan => (
-                                     <div key={plan.id} className="space-y-3">
-                                        <div className="flex items-center gap-2">
-                                            <Checkbox 
-                                                id={`${patient.id}-${plan.field}`} 
-                                                checked={!!notes?.[plan.field]}
-                                                onCheckedChange={(checked) => handleNoteChange(patient.id, plan.field, checked ? { status: 'IMMEDIATE', date: null} : null)}
-                                                disabled={!plan.editable}
-                                            />
-                                            <Label htmlFor={`${patient.id}-${plan.field}`} className="font-semibold flex items-center gap-2"><plan.icon className="h-4 w-4" /> {plan.title}</Label>
-                                        </div>
-                                        {!!notes?.[plan.field] && (
+                                <div className="space-y-3">
+                                    <div className="flex items-center gap-2">
+                                        <Checkbox 
+                                            id={`${patient.id}-medicalAdmission`} 
+                                            checked={!!notes.medicalAdmission}
+                                            onCheckedChange={() => handleAdmissionChange(patient.id, 'medicalAdmission')}
+                                            disabled={!medicalAdmissionEditable || !!notes.surgicalAdmission}
+                                        />
+                                        <Label htmlFor={`${patient.id}-medicalAdmission`} className="font-semibold flex items-center gap-2"><Hospital className="h-4 w-4" /> Medical Admission</Label>
+                                    </div>
+                                    {!!notes.medicalAdmission && (
                                         <div className="pl-6">
                                         <RadioGroup
-                                            value={(notes?.[plan.field] as any)?.status || 'IMMEDIATE'}
-                                            onValueChange={(value) => handlePlanChange(patient.id, plan.field, 'status', value as 'IMMEDIATE' | 'PLANNED')}
+                                            value={(notes.medicalAdmission as any)?.status || 'IMMEDIATE'}
+                                            onValueChange={(value) => handlePlanChange(patient.id, 'medicalAdmission', 'status', value as 'IMMEDIATE' | 'PLANNED')}
                                             className="flex gap-4"
-                                            disabled={!plan.editable}
+                                            disabled={!medicalAdmissionEditable}
                                         >
                                             <div className="flex items-center space-x-2">
-                                                <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-${plan.id}-immediate`} />
-                                                <Label htmlFor={`${patient.id}-${plan.id}-immediate`}>Immediate</Label>
+                                                <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-medical-immediate`} />
+                                                <Label htmlFor={`${patient.id}-medical-immediate`}>Immediate</Label>
                                             </div>
                                             <div className="flex items-center space-x-2">
-                                                <RadioGroupItem value="PLANNED" id={`${patient.id}-${plan.id}-planned`} />
-                                                <Label htmlFor={`${patient.id}-${plan.id}-planned`}>Planned</Label>
+                                                <RadioGroupItem value="PLANNED" id={`${patient.id}-medical-planned`} />
+                                                <Label htmlFor={`${patient.id}-medical-planned`}>Planned</Label>
                                             </div>
                                         </RadioGroup>
-                                        {(notes?.[plan.field] as any)?.status === 'PLANNED' && (
+                                        {(notes.medicalAdmission as any)?.status === 'PLANNED' && (
                                             <Popover>
                                                 <PopoverTrigger asChild>
                                                     <Button
                                                         variant={"outline"}
-                                                        className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes?.[plan.field] as any)?.date && "text-muted-foreground")}
-                                                        disabled={!plan.editable}
+                                                        className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.medicalAdmission as any)?.date && "text-muted-foreground")}
+                                                        disabled={!medicalAdmissionEditable}
                                                     >
-                                                        {(notes?.[plan.field] as any)?.date ? (
-                                                            format(safeFormatDate((notes?.[plan.field] as any)?.date)!, "PPP")
+                                                        {(notes.medicalAdmission as any)?.date ? (
+                                                            format(safeFormatDate((notes.medicalAdmission as any)?.date)!, "PPP")
                                                         ) : (
                                                             <span>Pick a date</span>
                                                         )}
@@ -795,30 +784,86 @@ export default function DoctorPage() {
                                                 <PopoverContent className="w-auto p-0" align="start">
                                                     <Calendar
                                                         mode="single"
-                                                        selected={safeFormatDate((notes?.[plan.field] as any)?.date)}
-                                                        onSelect={(date) => handlePlanChange(patient.id, plan.field, 'date', date)}
-                                                        disabled={(date) => date < new Date() || !plan.editable}
+                                                        selected={safeFormatDate((notes.medicalAdmission as any)?.date)}
+                                                        onSelect={(date) => handlePlanChange(patient.id, 'medicalAdmission', 'date', date)}
+                                                        disabled={(date) => date < new Date() || !medicalAdmissionEditable}
                                                         initialFocus
                                                     />
                                                 </PopoverContent>
                                             </Popover>
                                         )}
                                         </div>
-                                        )}
+                                    )}
+                                </div>
+                                <div className="space-y-3">
+                                    <div className="flex items-center gap-2">
+                                        <Checkbox 
+                                            id={`${patient.id}-surgicalAdmission`} 
+                                            checked={!!notes.surgicalAdmission}
+                                            onCheckedChange={() => handleAdmissionChange(patient.id, 'surgicalAdmission')}
+                                            disabled={!surgicalAdmissionEditable || !!notes.medicalAdmission}
+                                        />
+                                        <Label htmlFor={`${patient.id}-surgicalAdmission`} className="font-semibold flex items-center gap-2"><Scissors className="h-4 w-4" /> Surgical Admission</Label>
                                     </div>
-                                ))}
+                                    {!!notes.surgicalAdmission && (
+                                        <div className="pl-6">
+                                        <RadioGroup
+                                            value={(notes.surgicalAdmission as any)?.status || 'IMMEDIATE'}
+                                            onValueChange={(value) => handlePlanChange(patient.id, 'surgicalAdmission', 'status', value as 'IMMEDIATE' | 'PLANNED')}
+                                            className="flex gap-4"
+                                            disabled={!surgicalAdmissionEditable}
+                                        >
+                                            <div className="flex items-center space-x-2">
+                                                <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-surgical-immediate`} />
+                                                <Label htmlFor={`${patient.id}-surgical-immediate`}>Immediate</Label>
+                                            </div>
+                                            <div className="flex items-center space-x-2">
+                                                <RadioGroupItem value="PLANNED" id={`${patient.id}-surgical-planned`} />
+                                                <Label htmlFor={`${patient.id}-surgical-planned`}>Planned</Label>
+                                            </div>
+                                        </RadioGroup>
+                                        {(notes.surgicalAdmission as any)?.status === 'PLANNED' && (
+                                            <Popover>
+                                                <PopoverTrigger asChild>
+                                                    <Button
+                                                        variant={"outline"}
+                                                        className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.surgicalAdmission as any)?.date && "text-muted-foreground")}
+                                                        disabled={!surgicalAdmissionEditable}
+                                                    >
+                                                        {(notes.surgicalAdmission as any)?.date ? (
+                                                            format(safeFormatDate((notes.surgicalAdmission as any)?.date)!, "PPP")
+                                                        ) : (
+                                                            <span>Pick a date</span>
+                                                        )}
+                                                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                                    </Button>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-auto p-0" align="start">
+                                                    <Calendar
+                                                        mode="single"
+                                                        selected={safeFormatDate((notes.surgicalAdmission as any)?.date)}
+                                                        onSelect={(date) => handlePlanChange(patient.id, 'surgicalAdmission', 'date', date)}
+                                                        disabled={(date) => date < new Date() || !surgicalAdmissionEditable}
+                                                        initialFocus
+                                                    />
+                                                </PopoverContent>
+                                            </Popover>
+                                        )}
+                                        </div>
+                                    )}
+                                </div>
                                 
                                 <div className="flex justify-end gap-2">
-                                     {showSaveButton && (
-                                        <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isSaveDisabled}>
+                                     {showInitialSaveButton && (
+                                        <Button size="sm" onClick={() => handleSave(patient.id)}>
                                             <CheckCircle2 className="mr-2 h-4 w-4" /> 
-                                            {saveButtonLabel}
+                                            Save & Update Status
                                         </Button>
                                     )}
-
-                                    {patient.status !== 'COMPLETED' && isInitialConsultSaved && areAllServicesResolved(patient) && (
-                                        <Button size="sm" onClick={() => handleMarkCompleted(patient.id)}>
-                                            Mark as Completed
+                                    {showReviewButton && (
+                                        <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isReviewButtonDisabled}>
+                                            <CheckCircle2 className="mr-2 h-4 w-4" /> 
+                                            Review Reports
                                         </Button>
                                     )}
                                 </div>
@@ -944,3 +989,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
