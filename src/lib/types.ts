@@ -58,6 +58,7 @@ export type AppPage = keyof typeof AppPermissions;
 export interface UserProfile {
   uid: string;
   email: string;
+  employeeId: string;
   permissions: {
     [K in AppPage]?: {
       read: boolean;

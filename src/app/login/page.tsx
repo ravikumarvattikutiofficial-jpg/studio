@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { Loader2, LogIn } from 'lucide-react';
+import { Loader2, LogIn, BadgeInfo } from 'lucide-react';
 import Link from 'next/link';
 import type { UserProfile } from '@/lib/types';
 import { allMenuItems } from '@/lib/navigation';
@@ -22,6 +22,7 @@ import { allMenuItems } from '@/lib/navigation';
 
 const loginSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
+  employeeId: z.string().min(1, { message: "Employee ID is required." }),
   password: z.string().min(1, { message: "Password is required." }),
 });
 
@@ -37,6 +38,7 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
     defaultValues: {
       email: '',
+      employeeId: '',
       password: '',
     },
   });
@@ -79,6 +81,18 @@ export default function LoginPage() {
             setIsLoading(false);
             return;
         }
+
+        if (userProfile.employeeId.toLowerCase() !== data.employeeId.toLowerCase()) {
+            await auth.signOut();
+            toast({
+                variant: 'destructive',
+                title: 'Login Failed',
+                description: 'Invalid credentials. Please check your Employee ID.',
+            });
+             setIsLoading(false);
+            return;
+        }
+
 
         const redirectPath = getRedirectPath(userProfile);
         
@@ -139,6 +153,19 @@ export default function LoginPage() {
                     <FormLabel>Email</FormLabel>
                     <FormControl>
                       <Input placeholder="admin@renova.com" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+               <FormField
+                control={form.control}
+                name="employeeId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Employee ID</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g., RCH1234" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

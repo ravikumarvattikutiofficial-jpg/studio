@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PlusCircle, Trash2, UserPlus, Users, Upload, Settings, ShieldCheck, KeyRound, Edit, Lock, Unlock } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, UserPlus, Users, Upload, Settings, ShieldCheck, KeyRound, Edit, Lock, Unlock, BadgeInfo } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import {
   AlertDialog,
@@ -78,6 +78,7 @@ export default function AdminPage() {
   // User Management State
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [newUserEmail, setNewUserEmail] = useState('');
+  const [newEmployeeId, setNewEmployeeId] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('');
   const [newUserPermissions, setNewUserPermissions] = useState(initialPermissions);
   const [selectedDepartments, setSelectedDepartments] = useState<Record<string, boolean>>({});
@@ -184,8 +185,8 @@ export default function AdminPage() {
 
     const handleCreateUser = async () => {
         setIsSubmittingUser(true);
-        if (!newUserEmail || !newUserPassword) {
-            toast({ variant: 'destructive', title: 'Error', description: 'Email and password are required.' });
+        if (!newUserEmail || !newUserPassword || !newEmployeeId) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Email, Employee ID, and password are required.' });
             setIsSubmittingUser(false);
             return;
         }
@@ -200,9 +201,9 @@ export default function AdminPage() {
                 .filter(d => selectedDepartments[d.id])
                 .map(d => d.name);
             
-            const userProfile: UserProfile = {
-                uid: user.uid,
+            const userProfile: Omit<UserProfile, 'uid'> = {
                 email: user.email!,
+                employeeId: newEmployeeId,
                 permissions: newUserPermissions,
                 departmentAccess: selectedDeptNames,
                 locked: false,
@@ -217,6 +218,7 @@ export default function AdminPage() {
 
             // Reset form
             setNewUserEmail('');
+            setNewEmployeeId('');
             setNewUserPassword('');
             setNewUserPermissions(initialPermissions);
             setSelectedDepartments({});
@@ -693,8 +695,9 @@ export default function AdminPage() {
                            <CardContent className="space-y-4">
                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <Input placeholder="User Email" type="email" value={newUserEmail} onChange={(e) => setNewUserEmail(e.target.value)} />
-                                    <Input placeholder="Initial Password (min. 6 characters)" type="password" value={newUserPassword} onChange={(e) => setNewUserPassword(e.target.value)} />
+                                    <Input placeholder="Employee ID" type="text" value={newEmployeeId} onChange={(e) => setNewEmployeeId(e.target.value)} />
                                </div>
+                                <Input placeholder="Initial Password (min. 6 characters)" type="password" value={newUserPassword} onChange={(e) => setNewUserPassword(e.target.value)} />
                                <div>
                                    <Label className="font-semibold text-sm">Page Permissions</Label>
                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2 p-4 border rounded-md">
@@ -778,6 +781,7 @@ export default function AdminPage() {
                                         <TableHeader>
                                             <TableRow>
                                                 <TableHead>Email</TableHead>
+                                                <TableHead>Employee ID</TableHead>
                                                 <TableHead>Status</TableHead>
                                                 <TableHead className="text-right">Actions</TableHead>
                                             </TableRow>
@@ -786,6 +790,9 @@ export default function AdminPage() {
                                             {users.map((user) => (
                                                 <TableRow key={user.uid}>
                                                     <TableCell className="font-medium">{user.email}</TableCell>
+                                                    <TableCell>
+                                                        <Badge variant="outline">{user.employeeId}</Badge>
+                                                    </TableCell>
                                                     <TableCell>
                                                         <Badge variant={user.locked ? 'destructive' : 'default'}>
                                                             {user.locked ? 'Locked' : 'Active'}
@@ -924,5 +931,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    

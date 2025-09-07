@@ -3,7 +3,7 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { getAuth, onAuthStateChanged, User } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, query, where, collection, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { UserProfile } from '@/lib/types';
 import { usePathname, useRouter } from 'next/navigation';
@@ -29,22 +29,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
-        setUser(firebaseUser);
         const userDocRef = doc(db, 'users', firebaseUser.uid);
         const userDoc = await getDoc(userDocRef);
+
         if (userDoc.exists()) {
-          const profile = userDoc.data() as UserProfile;
+          const profile = userDoc.data() as Omit<UserProfile, 'uid'>;
           if (profile.locked) {
             await auth.signOut();
             setUser(null);
             setUserProfile(null);
-            router.push('/login');
+            if (pathname !== '/login') router.push('/login');
           } else {
+            setUser(firebaseUser);
             setUserProfile({ uid: firebaseUser.uid, ...profile });
           }
         } else {
-          // No profile found, maybe sign them out
+           // This case can happen if a user is deleted from Firestore but not Auth
+           await auth.signOut();
+           setUser(null);
            setUserProfile(null);
+           if (pathname !== '/login') router.push('/login');
         }
       } else {
         setUser(null);
@@ -54,7 +58,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     });
 
     return () => unsubscribe();
-  }, [auth, router]);
+  }, [auth, router, pathname]);
 
   useEffect(() => {
     if (loading) return;
