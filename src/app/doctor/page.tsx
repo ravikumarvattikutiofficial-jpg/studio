@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle, Info } from "lucide-react";
+import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle } from "lucide-react";
 import type { Patient } from '@/lib/types';
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -62,6 +62,7 @@ const safeFormatDate = (date: any): Date | undefined => {
 export default function DoctorPage() {
     const [departments, setDepartments] = useState<Department[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [isSaving, setIsSaving] = useState<Record<string, boolean>>({});
     const [currentDate, setCurrentDate] = useState('');
     const [patientNotes, setPatientNotes] = useState<Record<string, Partial<Patient>>>({});
     const [isCameraDialogOpen, setIsCameraDialogOpen] = useState(false);
@@ -126,15 +127,14 @@ export default function DoctorPage() {
                         doctorPatients.forEach(p => {
                            if (p.status === 'COMPLETED') {
                                 counts.completed++;
-                            } else {
-                                if (!p.doctorHasSaved) {
-                                    counts.pending++;
-                                }
+                            } else if (!p.doctorHasSaved) {
+                                counts.pending++;
                             }
-                             if (p.labTests?.status === 'REQUESTED') {
+
+                            if (p.labTests?.status === 'REQUESTED') {
                                 counts.labPending++;
                             }
-                             if (p.radiology?.plan?.status === 'REQUESTED') {
+                            if (p.radiology?.plan?.status === 'REQUESTED') {
                                 counts.radiologyPending++;
                             }
                         });
@@ -225,15 +225,16 @@ export default function DoctorPage() {
     const handleAdmissionChange = (patientId: string, admissionType: 'medicalAdmission' | 'surgicalAdmission') => {
         setPatientNotes(prev => {
             const currentNotes = prev[patientId] || {};
-            const medicalAdmission = admissionType === 'medicalAdmission' ? { status: 'IMMEDIATE', date: null } : null;
-            const surgicalAdmission = admissionType === 'surgicalAdmission' ? { status: 'IMMEDIATE', date: null } : null;
+            const otherAdmissionType = admissionType === 'medicalAdmission' ? 'surgicalAdmission' : 'medicalAdmission';
+
+            const newAdmission = { status: 'IMMEDIATE', date: null };
 
             return {
                 ...prev,
                 [patientId]: {
                     ...currentNotes,
-                    medicalAdmission,
-                    surgicalAdmission,
+                    [admissionType]: !!currentNotes[admissionType] ? null : newAdmission,
+                    [otherAdmissionType]: null // Ensure other admission is deselected
                 }
             };
         });
@@ -342,10 +343,14 @@ export default function DoctorPage() {
     }, [photo, activePatientId]);
 
     const handleSave = async (patientId: string) => {
+        setIsSaving(prev => ({...prev, [patientId]: true}));
         const patientDataFromState = departments.flatMap(d => d.doctors).flatMap(d => d.patients).find(p => p.id === patientId);
         const patientNotesForId = patientNotes[patientId];
 
-        if (!patientDataFromState) return;
+        if (!patientDataFromState) {
+            setIsSaving(prev => ({...prev, [patientId]: false}));
+            return;
+        }
         
         let finalPatientData: Partial<Patient> = { ...patientNotesForId };
         
@@ -354,39 +359,39 @@ export default function DoctorPage() {
         if (isInitialSave) {
             finalPatientData.doctorHasSaved = true;
             
-            const hasPendingLab = !!finalPatientData.labTests?.plan;
-            const hasPendingRadiology = !!finalPatientData.radiology?.tests && finalPatientData.radiology.tests.length > 0;
-            
-            if (hasPendingLab) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED'};
-            if (hasPendingRadiology) finalPatientData.radiology = { ...finalPatientData.radiology, plan: {...finalPatientData.radiology.plan!, status: 'REQUESTED'}};
+            if (finalPatientData.labTests?.plan) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED'};
+            if (finalPatientData.radiology?.tests && finalPatientData.radiology.tests.length > 0) finalPatientData.radiology = { ...finalPatientData.radiology, plan: {...finalPatientData.radiology.plan!, status: 'REQUESTED'}};
             if (finalPatientData.medicalAdmission) finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED'};
             if (finalPatientData.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED'};
+            if (finalPatientData.pharmacy) finalPatientData.pharmacy = { ...finalPatientData.pharmacy, status: 'PENDING' };
             
-            if (finalPatientData.pharmacy) {
-               finalPatientData.pharmacy = { ...finalPatientData.pharmacy, status: 'PENDING' };
-            } else {
-               finalPatientData.pharmacy = null;
-            }
+            finalPatientData.status = 'PENDING';
         } else {
-            // This is a subsequent save (e.g., adding admission after review)
+             // This is a subsequent save (review)
+            const wasLabRequested = !!patientDataFromState.labTests;
+            const wasRadiologyRequested = !!patientDataFromState.radiology && patientDataFromState.radiology.tests.length > 0;
+            const isLabReportCompleted = wasLabRequested && patientDataFromState.labTests?.status === 'COMPLETED';
+            const isRadiologyReportCompleted = wasRadiologyRequested && patientDataFromState.radiology?.plan?.status === 'COMPLETED';
+
+            // Handle new admission requests during review
             if (finalPatientData.medicalAdmission && !patientDataFromState.medicalAdmission) {
                 finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED' };
             }
              if (finalPatientData.surgicalAdmission && !patientDataFromState.surgicalAdmission) {
                 finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED' };
             }
-        }
-        
-        // Set final status
-        const isServicePending = (status: string | undefined | null) => status === 'REQUESTED' || status === 'PENDING';
-        const updatedPatientDataForStatus = { ...patientDataFromState, ...finalPatientData };
-        const hasPendingAdmission = isServicePending(updatedPatientDataForStatus.medicalAdmission?.status) || isServicePending(updatedPatientDataForStatus.surgicalAdmission?.status);
 
-        if (!isInitialSave && !hasPendingAdmission) {
-             finalPatientData.status = 'COMPLETED';
-             toast({ title: 'Success', description: 'Patient consultation completed.' });
-        } else {
-            finalPatientData.status = 'PENDING';
+            const hasPendingAdmission = !!finalPatientData.medicalAdmission || !!finalPatientData.surgicalAdmission;
+
+            if (
+              (!wasLabRequested || isLabReportCompleted) &&
+              (!wasRadiologyRequested || isRadiologyReportCompleted) &&
+              !hasPendingAdmission
+            ) {
+                 finalPatientData.status = 'COMPLETED';
+            } else {
+                 finalPatientData.status = 'PENDING';
+            }
         }
         
         const patientRef = doc(db, "patients", patientId);
@@ -402,6 +407,8 @@ export default function DoctorPage() {
         } catch (error) {
             console.error("Failed to update patient record:", error);
             toast({ variant: 'destructive', title: 'Error', description: 'Failed to save patient record.' });
+        } finally {
+            setIsSaving(prev => ({...prev, [patientId]: false}));
         }
     };
     
@@ -511,17 +518,19 @@ export default function DoctorPage() {
             (!wasLabRequested || isLabReportCompleted) &&
             (!wasRadiologyRequested || isRadiologyReportCompleted);
 
-        const isReviewing = isInitialConsultSaved && areAllReportsReady && patient.status !== 'COMPLETED';
+        const isReviewing = isInitialConsultSaved && !areAllReportsReady && patient.status !== 'COMPLETED';
+        const isReadyForFinalReview = isInitialConsultSaved && areAllReportsReady && patient.status !== 'COMPLETED';
 
         const hasAdvisedMedical = !!patient.medicalAdmission;
         const hasAdvisedSurgical = !!patient.surgicalAdmission;
         
-        const medicalAdmissionEditable = isReviewing && !hasAdvisedMedical && !hasAdvisedSurgical;
-        const surgicalAdmissionEditable = isReviewing && !hasAdvisedSurgical && !hasAdvisedMedical;
+        const medicalAdmissionEditable = isReadyForFinalReview && !hasAdvisedMedical && !hasAdvisedSurgical;
+        const surgicalAdmissionEditable = isReadyForFinalReview && !hasAdvisedSurgical && !hasAdvisedMedical;
         
         const showInitialSaveButton = !isInitialConsultSaved;
-        const showReviewButton = isReviewing;
+        const showReviewButton = isReadyForFinalReview;
         const isReviewButtonDisabled = (wasLabRequested && !isLabReportCompleted) || (wasRadiologyRequested && !isRadiologyReportCompleted);
+        const isCurrentlySaving = isSaving[patient.id];
 
         return (
             <Card key={patient.id} className="mb-4 shadow-sm" >
@@ -744,7 +753,7 @@ export default function DoctorPage() {
                                             id={`${patient.id}-medicalAdmission`} 
                                             checked={!!notes.medicalAdmission}
                                             onCheckedChange={() => handleAdmissionChange(patient.id, 'medicalAdmission')}
-                                            disabled={!medicalAdmissionEditable || !!notes.surgicalAdmission}
+                                            disabled={!medicalAdmissionEditable || !!notes.surgicalAdmission || !!patient.surgicalAdmission}
                                         />
                                         <Label htmlFor={`${patient.id}-medicalAdmission`} className="font-semibold flex items-center gap-2"><Hospital className="h-4 w-4" /> Medical Admission</Label>
                                     </div>
@@ -801,7 +810,7 @@ export default function DoctorPage() {
                                             id={`${patient.id}-surgicalAdmission`} 
                                             checked={!!notes.surgicalAdmission}
                                             onCheckedChange={() => handleAdmissionChange(patient.id, 'surgicalAdmission')}
-                                            disabled={!surgicalAdmissionEditable || !!notes.medicalAdmission}
+                                            disabled={!surgicalAdmissionEditable || !!notes.medicalAdmission || !!patient.medicalAdmission}
                                         />
                                         <Label htmlFor={`${patient.id}-surgicalAdmission`} className="font-semibold flex items-center gap-2"><Scissors className="h-4 w-4" /> Surgical Admission</Label>
                                     </div>
@@ -855,14 +864,14 @@ export default function DoctorPage() {
                                 
                                 <div className="flex justify-end gap-2">
                                      {showInitialSaveButton && (
-                                        <Button size="sm" onClick={() => handleSave(patient.id)}>
-                                            <CheckCircle2 className="mr-2 h-4 w-4" /> 
+                                        <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isCurrentlySaving}>
+                                            {isCurrentlySaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                                             Save & Update Status
                                         </Button>
                                     )}
                                     {showReviewButton && (
-                                        <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isReviewButtonDisabled}>
-                                            <CheckCircle2 className="mr-2 h-4 w-4" /> 
+                                        <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isReviewButtonDisabled || isCurrentlySaving}>
+                                            {isCurrentlySaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                                             Review Reports
                                         </Button>
                                     )}
@@ -919,10 +928,10 @@ export default function DoctorPage() {
                                             </Badge>
                                         </div>
                                         <div className="flex gap-1 flex-wrap justify-end">
-                                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed: {dept.completedCount}</Badge>
-                                            <Badge variant="destructive" className="text-xs">Pending: {dept.pendingCount}</Badge>
-                                            {dept.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending: {dept.labPendingCount}</Badge>}
-                                            {dept.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending: {dept.radiologyPendingCount}</Badge>}
+                                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">C: {dept.completedCount}</Badge>
+                                            <Badge variant="destructive" className="text-xs">P: {dept.pendingCount}</Badge>
+                                            {dept.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">LP: {dept.labPendingCount}</Badge>}
+                                            {dept.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">RP: {dept.radiologyPendingCount}</Badge>}
                                         </div>
                                     </div>
                                 </AccordionTrigger>
@@ -989,5 +998,7 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
 
     
