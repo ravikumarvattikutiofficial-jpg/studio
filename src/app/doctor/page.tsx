@@ -509,7 +509,7 @@ export default function DoctorPage() {
                                     <Label className="font-semibold flex items-center gap-2"><Camera className="h-4 w-4" /> Prescription Upload</Label>
                                     <div className="flex gap-4">
                                         {[0, 1].map(slot => (
-                                            <div key={slot} className="w-32 h-32 border rounded-md relative group bg-background flex items-center justify-center">
+                                            <div key={slot} className="w-20 h-20 border rounded-md relative group bg-background flex items-center justify-center">
                                                 {(notes.prescriptionImages?.[slot] || patient.prescriptionImages?.[slot]) ? (
                                                     <>
                                                         <Image src={(notes.prescriptionImages?.[slot] || patient.prescriptionImages?.[slot]) as string} alt={`Prescription Preview ${slot+1}`} layout="fill" objectFit="contain" className="rounded-md" />
@@ -865,7 +865,6 @@ export default function DoctorPage() {
                     {previewImage && <Image src={previewImage} alt="Prescription Preview" width={800} height={600} style={{ objectFit: 'contain', width: '100%', height: 'auto' }} />}
                 </DialogContent>
             </Dialog>
-
         </div>
     );
 }
