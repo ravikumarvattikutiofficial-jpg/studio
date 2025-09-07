@@ -6,8 +6,8 @@ import { AppLayout } from '@/components/app-layout';
 
 
 export const metadata: Metadata = {
-  title: 'Renova Century Pulse',
-  description: 'Patient Appointment System for Renova Century Pulse',
+  title: 'Renova Century - Patient Tracker',
+  description: 'Patient Tracker for Renova Century',
 };
 
 export default function RootLayout({

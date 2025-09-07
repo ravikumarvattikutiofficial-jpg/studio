@@ -48,11 +48,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     <SidebarProvider>
       <Sidebar>
         <SidebarHeader>
-          <div className="flex items-center gap-2">
-            <ClipboardPlus className="w-6 h-6 text-primary" />
-            <h1 className="text-xl font-bold tracking-tight text-primary font-headline">
-              Renova Century Pulse
-            </h1>
+          <div className="flex items-center gap-3">
+            <ClipboardPlus className="w-8 h-8 text-primary" />
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-primary font-headline">
+                Renova Century
+              </h1>
+              <p className="text-xs text-muted-foreground font-semibold">Patient Tracker</p>
+            </div>
           </div>
         </SidebarHeader>
         <SidebarContent>
@@ -100,7 +103,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </main>
          <footer className="py-4 mt-auto border-t">
             <div className="container text-center text-muted-foreground text-sm">
-                &copy; {new Date().getFullYear()} Renova Century Pulse. All rights reserved.
+                &copy; {new Date().getFullYear()} Renova Century. All rights reserved.
             </div>
         </footer>
       </SidebarInset>
