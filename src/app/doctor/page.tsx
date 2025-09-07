@@ -947,16 +947,16 @@ export default function DoctorPage() {
                 {renderHeader()}
                 
                 <div className="flex-grow overflow-y-auto p-1 sm:p-2">
-                    <Accordion type="multiple" className="w-full space-y-2">
+                    <Accordion type="single" collapsible className="w-full space-y-2">
                         {departments.map(dept => (
                             <Card key={dept.id} className="shadow-sm">
                                 <AccordionItem value={dept.id} className="border-b-0">
-                                    <AccordionTrigger className="p-2 hover:no-underline text-sm sm:text-base font-semibold">
+                                     <AccordionTrigger className="p-2 hover:no-underline text-sm sm:text-base font-semibold">
                                         <div className="flex items-center justify-between w-full gap-2">
-                                            <div className="flex items-center gap-2 min-w-0">
+                                            <div className="flex-1 flex items-center gap-2 min-w-0">
                                                 <Tooltip>
                                                     <TooltipTrigger asChild>
-                                                        <div className="flex items-center gap-2 min-w-0 max-w-[150px] sm:max-w-xs">
+                                                        <div className="flex items-center gap-2 min-w-0 max-w-[150px] sm:max-w-xs md:max-w-sm">
                                                           <h3 className="text-primary font-bold text-sm truncate">{dept.name}</h3>
                                                           <span className="text-xs text-muted-foreground flex-shrink-0">
                                                               ({dept.doctors.flatMap(d => d.patients).length})
@@ -1040,7 +1040,3 @@ export default function DoctorPage() {
         </TooltipProvider>
     );
 }
-
-    
-
-    
