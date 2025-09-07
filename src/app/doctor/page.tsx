@@ -952,19 +952,21 @@ export default function DoctorPage() {
                             <Card key={dept.id} className="shadow-sm">
                                 <AccordionItem value={dept.id} className="border-b-0">
                                     <AccordionTrigger className="p-2 hover:no-underline text-sm sm:text-base font-semibold">
-                                        <div className="flex justify-between items-center w-full gap-2">
-                                            <div className="min-w-0 flex-1">
+                                        <div className="flex items-center w-full gap-2">
+                                            <div className="flex-1 min-w-0">
                                                 <Tooltip>
                                                     <TooltipTrigger asChild>
-                                                        <h3 className="text-primary font-bold text-sm truncate">{dept.name}</h3>
+                                                        <div className="flex items-center gap-2">
+                                                            <h3 className="text-primary font-bold text-sm truncate">{dept.name}</h3>
+                                                            <span className="text-xs text-muted-foreground flex-shrink-0">
+                                                                ({dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'})
+                                                            </span>
+                                                        </div>
                                                     </TooltipTrigger>
                                                     <TooltipContent>
                                                         <p>{dept.name}</p>
                                                     </TooltipContent>
                                                 </Tooltip>
-                                                <span className="text-xs text-muted-foreground block">
-                                                    ({dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'})
-                                                </span>
                                             </div>
                                             <div className="flex gap-1 justify-end flex-shrink-0">
                                                 <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs px-1.5 py-0.5">C: {dept.completedCount}</Badge>
@@ -1039,3 +1041,4 @@ export default function DoctorPage() {
     );
 }
 
+    
