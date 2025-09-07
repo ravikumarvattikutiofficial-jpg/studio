@@ -24,8 +24,10 @@ import {
 import { format, startOfDay, endOfDay } from 'date-fns';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useAuth } from '@/context/auth-context';
 
-const RADIOLOGY_TESTS = ["CT", "X-RAY", "PET-CT", "MRI", "ULTRASOUND"];
+
+const ALL_RADIOLOGY_TESTS = ["CT", "X-RAY", "PET-CT", "MRI", "ULTRASOUND"];
 
 type GroupedRequests = Record<string, Patient[]>;
 
@@ -33,6 +35,13 @@ export default function RadiologyPage() {
     const [radiologyRequests, setRadiologyRequests] = useState<Patient[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const { toast } = useToast();
+    const { userProfile } = useAuth();
+    
+    const visibleRadiologyTests = useMemo(() => {
+        if (!userProfile) return [];
+        if (userProfile.permissions?.admin?.read) return ALL_RADIOLOGY_TESTS;
+        return userProfile.radiologyTestAccess || [];
+    }, [userProfile]);
 
     const fetchRadiologyRequests = useCallback(async () => {
         setIsLoading(true);
@@ -82,7 +91,7 @@ export default function RadiologyPage() {
     
     const groupedRequests = useMemo((): GroupedRequests => {
         const groups: GroupedRequests = {};
-        RADIOLOGY_TESTS.forEach(test => groups[test] = []);
+        visibleRadiologyTests.forEach(test => groups[test] = []);
         
         radiologyRequests.forEach(patient => {
             patient.radiology?.tests.forEach(test => {
@@ -93,7 +102,7 @@ export default function RadiologyPage() {
         });
         
         return groups;
-    }, [radiologyRequests]);
+    }, [radiologyRequests, visibleRadiologyTests]);
 
 
     const handleUpdateRequest = async (patientId: string, newStatus: 'COMPLETED' | 'CANCELLED') => {
@@ -125,6 +134,8 @@ export default function RadiologyPage() {
         );
     }
     
+    const totalVisibleRequests = Object.values(groupedRequests).flat().length;
+    
     return (
         <div className="space-y-6">
             <Card className="shadow-lg">
@@ -135,23 +146,23 @@ export default function RadiologyPage() {
                     </CardTitle>
                     <CardDescription>
                         Manage all radiology test requests for today, grouped by test type.
-                        <Badge className="ml-3">Total Patients Today: {radiologyRequests.length}</Badge>
+                        <Badge className="ml-3">Total Patients Today: {totalVisibleRequests}</Badge>
                     </CardDescription>
                 </CardHeader>
             </Card>
             
-            {radiologyRequests.length === 0 ? (
+            {totalVisibleRequests === 0 ? (
                  <Card>
                     <CardContent className="p-12 text-center text-muted-foreground">
-                        No radiology requests for today yet.
+                        No radiology requests for today matching your permissions.
                     </CardContent>
                 </Card>
             ) : (
                 <Accordion type="multiple" className="w-full space-y-4">
-                     {RADIOLOGY_TESTS.map(test => {
+                     {visibleRadiologyTests.map(test => {
                         const patientsForTest = groupedRequests[test];
+                        if(!patientsForTest || patientsForTest.length === 0) return null;
                         const pendingCount = patientsForTest.filter(p => p.radiology?.plan?.status === 'REQUESTED').length;
-                        if(patientsForTest.length === 0) return null;
 
                         return (
                             <Card key={test}>

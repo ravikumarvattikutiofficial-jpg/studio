@@ -67,6 +67,7 @@ export interface UserProfile {
     }
   };
   departmentAccess?: string[]; // Array of department names
+  radiologyTestAccess?: string[]; // Array of radiology test names
   locked: boolean;
 }
 

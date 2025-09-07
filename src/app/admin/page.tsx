@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PlusCircle, Trash2, UserPlus, Users, Upload, Settings, ShieldCheck, KeyRound, Edit, Lock, Unlock, BadgeInfo } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, UserPlus, Users, Upload, Settings, ShieldCheck, KeyRound, Edit, Lock, Unlock, BadgeInfo, Atom } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import {
   AlertDialog,
@@ -63,6 +63,8 @@ const initialPermissions = (Object.keys(AppPermissions) as AppPage[]).reduce((ac
     return acc;
 }, {} as { [K in AppPage]: { read: boolean; write: boolean } });
 
+const RADIOLOGY_TESTS = ["CT", "X-RAY", "PET-CT", "MRI", "ULTRASOUND"];
+
 
 export default function AdminPage() {
   const [departments, setDepartments] = useState<DepartmentWithDoctors[]>([]);
@@ -82,6 +84,8 @@ export default function AdminPage() {
   const [newUserPassword, setNewUserPassword] = useState('');
   const [newUserPermissions, setNewUserPermissions] = useState(initialPermissions);
   const [selectedDepartments, setSelectedDepartments] = useState<Record<string, boolean>>({});
+  const [selectedRadiologyTests, setSelectedRadiologyTests] = useState<Record<string, boolean>>({});
+
   
   // Edit User State
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
@@ -89,11 +93,16 @@ export default function AdminPage() {
   const [editedEmployeeId, setEditedEmployeeId] = useState('');
   const [editedUserPermissions, setEditedUserPermissions] = useState(initialPermissions);
   const [editedSelectedDepartments, setEditedSelectedDepartments] = useState<Record<string, boolean>>({});
+  const [editedSelectedRadiologyTests, setEditedSelectedRadiologyTests] = useState<Record<string, boolean>>({});
   const [isUpdatingUser, setIsUpdatingUser] = useState(false);
   
 
   const handleDepartmentSelection = (deptId: string) => {
     setSelectedDepartments(prev => ({ ...prev, [deptId]: !prev[deptId] }));
+  };
+  
+  const handleRadiologyTestSelection = (test: string) => {
+    setSelectedRadiologyTests(prev => ({ ...prev, [test]: !prev[test] }));
   };
 
   const handleSelectAllDepartments = () => {
@@ -131,6 +140,15 @@ export default function AdminPage() {
         });
     }
     setEditedSelectedDepartments(initialDeptSelection);
+    
+    const initialRadioSelection: Record<string, boolean> = {};
+    if (user.radiologyTestAccess) {
+        user.radiologyTestAccess.forEach(test => {
+            initialRadioSelection[test] = true;
+        });
+    }
+    setEditedSelectedRadiologyTests(initialRadioSelection);
+
     setIsEditDialogOpen(true);
   };
 
@@ -146,6 +164,10 @@ export default function AdminPage() {
 
   const handleEditDepartmentSelection = (deptId: string) => {
     setEditedSelectedDepartments(prev => ({ ...prev, [deptId]: !prev[deptId] }));
+  };
+  
+  const handleEditRadiologyTestSelection = (test: string) => {
+    setEditedSelectedRadiologyTests(prev => ({...prev, [test]: !prev[test]}));
   };
 
   const handleEditSelectAllDepartments = () => {
@@ -170,12 +192,15 @@ export default function AdminPage() {
       .filter(d => editedSelectedDepartments[d.id])
       .map(d => d.name);
 
+    const selectedRadioTests = RADIOLOGY_TESTS.filter(test => editedSelectedRadiologyTests[test]);
+
     try {
         const userRef = doc(db, 'users', editingUser.uid);
         await updateDoc(userRef, {
             employeeId: editedEmployeeId,
             permissions: editedUserPermissions,
-            departmentAccess: selectedDeptNames
+            departmentAccess: selectedDeptNames,
+            radiologyTestAccess: selectedRadioTests
         });
         toast({ title: "Success", description: `Details for ${editingUser.email} updated.` });
         setIsEditDialogOpen(false);
@@ -206,12 +231,15 @@ export default function AdminPage() {
             const selectedDeptNames = departments
                 .filter(d => selectedDepartments[d.id])
                 .map(d => d.name);
+
+            const selectedRadioTests = RADIOLOGY_TESTS.filter(test => selectedRadiologyTests[test]);
             
             const userProfile: Omit<UserProfile, 'uid'> = {
                 email: user.email!,
                 employeeId: newEmployeeId,
                 permissions: newUserPermissions,
                 departmentAccess: selectedDeptNames,
+                radiologyTestAccess: selectedRadioTests,
                 locked: false,
             };
 
@@ -228,6 +256,7 @@ export default function AdminPage() {
             setNewUserPassword('');
             setNewUserPermissions(initialPermissions);
             setSelectedDepartments({});
+            setSelectedRadiologyTests({});
             fetchData(); // Refresh user list
 
         } catch (error: any) {
@@ -761,6 +790,24 @@ export default function AdminPage() {
                                        Only applies if "Doctor View" permission is given. Restricts the user to specific departments.
                                    </p>
                                </div>
+                               <div className="space-y-2">
+                                   <Label className="font-semibold text-sm flex items-center gap-2"><Atom /> Radiology Test Access</Label>
+                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2 p-4 border rounded-md">
+                                       {RADIOLOGY_TESTS.map(test => (
+                                            <div key={`new-radio-${test}`} className="flex items-center gap-2">
+                                               <Checkbox
+                                                   id={`new-radio-cb-${test}`}
+                                                   checked={!!selectedRadiologyTests[test]}
+                                                   onCheckedChange={() => handleRadiologyTestSelection(test)}
+                                               />
+                                               <Label htmlFor={`new-radio-cb-${test}`} className="text-sm font-normal">{test}</Label>
+                                           </div>
+                                       ))}
+                                   </div>
+                                   <p className="text-xs text-muted-foreground">
+                                       Only applies if "Radiology" permission is given. Restricts the user to specific test types.
+                                   </p>
+                               </div>
                                <Button onClick={handleCreateUser} disabled={isSubmittingUser}>
                                  {isSubmittingUser ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserPlus className="mr-2 h-4 w-4" />}
                                  Create User
@@ -932,6 +979,21 @@ export default function AdminPage() {
                                 ))}
                             </div>
                         </div>
+                    </div>
+                     <div className="space-y-2">
+                        <Label className="font-semibold text-sm flex items-center gap-2"><Atom /> Radiology Test Access</Label>
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-2 p-4 border rounded-md">
+                           {RADIOLOGY_TESTS.map(test => (
+                                <div key={`edit-radio-${test}`} className="flex items-center gap-2">
+                                   <Checkbox
+                                       id={`edit-radio-cb-${test}`}
+                                       checked={!!editedSelectedRadiologyTests[test]}
+                                       onCheckedChange={() => handleEditRadiologyTestSelection(test)}
+                                   />
+                                   <Label htmlFor={`edit-radio-cb-${test}`} className="text-sm font-normal">{test}</Label>
+                               </div>
+                           ))}
+                       </div>
                     </div>
                 </div>
                 <DialogFooter>
