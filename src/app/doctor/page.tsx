@@ -952,7 +952,7 @@ export default function DoctorPage() {
                             <AccordionItem value={dept.id} className="border-b-0">
                                 <AccordionTrigger className="p-2 hover:no-underline text-sm sm:text-base font-semibold">
                                      <div className="flex justify-between items-center w-full gap-2">
-                                        <div className="flex flex-col items-start gap-1 overflow-hidden">
+                                        <div className="flex flex-col items-start gap-1 flex-shrink min-w-0">
                                             <Tooltip>
                                                 <TooltipTrigger asChild>
                                                     <h3 className="text-primary font-bold text-sm truncate">{dept.name}</h3>
@@ -965,7 +965,7 @@ export default function DoctorPage() {
                                                 ({dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'})
                                             </span>
                                         </div>
-                                        <div className="flex gap-1 flex-wrap justify-end flex-shrink-0">
+                                        <div className="flex gap-1 justify-end flex-shrink-0">
                                             <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs px-1.5 py-0.5">C: {dept.completedCount}</Badge>
                                             <Badge variant="destructive" className="text-xs px-1.5 py-0.5">P: {dept.pendingCount}</Badge>
                                             {dept.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs px-1.5 py-0.5">LP: {dept.labPendingCount}</Badge>}
@@ -1036,5 +1036,3 @@ export default function DoctorPage() {
         </div>
     );
 }
-
-    
