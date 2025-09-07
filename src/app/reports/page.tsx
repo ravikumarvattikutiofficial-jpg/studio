@@ -235,6 +235,16 @@ export default function ReportsPage() {
                             </CardContent>
                         </Card>
                     </div>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Custom Report 1</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <p className="text-muted-foreground">This is a placeholder for custom report 1.</p>
+                        </CardContent>
+                    </Card>
+
                 </div>
             )}
         </div>
