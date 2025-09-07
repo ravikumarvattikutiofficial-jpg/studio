@@ -90,7 +90,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     <AvatarImage src="https://picsum.photos/100" alt="User avatar" data-ai-hint="profile avatar" />
                     <AvatarFallback>{userProfile.email?.[0].toUpperCase()}</AvatarFallback>
                 </Avatar>
-                <div className="flex flex-col truncate">
+                <div className="flex flex-col min-w-0">
                     <span className="text-sm font-semibold text-sidebar-primary-foreground truncate">{userProfile.email}</span>
                     <span className="text-xs text-sidebar-muted-foreground">Online</span>
                 </div>
