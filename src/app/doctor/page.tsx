@@ -349,15 +349,16 @@ export default function DoctorPage() {
 
         const hasPendingLab = !!finalPatientData?.labTests?.plan;
         const hasPendingRadiology = !!finalPatientData?.radiology?.tests && finalPatientData.radiology.tests.length > 0;
-        const hasPendingAdmission = !!finalPatientData?.medicalAdmission || !!finalPatientData?.surgicalAdmission;
+        const hasPendingMedicalAdmission = !!finalPatientData?.medicalAdmission;
+        const hasPendingSurgicalAdmission = !!finalPatientData?.surgicalAdmission;
         const needsPharmacy = !!finalPatientData?.pharmacy;
         
         let newStatus: 'COMPLETED' | 'PENDING' = 'COMPLETED';
         
-        if (hasPendingLab || hasPendingRadiology || hasPendingAdmission) {
+        if (hasPendingLab || hasPendingRadiology || hasPendingMedicalAdmission || hasPendingSurgicalAdmission) {
             newStatus = 'PENDING';
-            if(hasPendingLab) finalPatientData.labTests = { ...finalPatientData.labTests!, status: 'REQUESTED'};
-            if(hasPendingRadiology) finalPatientData.radiology = { ...finalPatientData.radiology!, plan: {...finalPatientData.radiology!.plan!, status: 'REQUESTED'}};
+            if(hasPendingLab && finalPatientData.labTests) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED'};
+            if(hasPendingRadiology && finalPatientData.radiology) finalPatientData.radiology = { ...finalPatientData.radiology, plan: {...finalPatientData.radiology.plan!, status: 'REQUESTED'}};
             if(finalPatientData?.medicalAdmission) finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED'};
             if(finalPatientData?.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED'};
         }
@@ -398,10 +399,13 @@ export default function DoctorPage() {
     };
     
     const areAllTestsCompleted = (patient: Patient): boolean => {
-        const hasPendingLab = patient.labTests?.status === 'REQUESTED';
-        const hasPendingRadiology = patient.radiology?.plan?.status === 'REQUESTED';
-        const hasPendingMedicalAdmission = patient.medicalAdmission?.status === 'REQUESTED';
-        const hasPendingSurgicalAdmission = patient.surgicalAdmission?.status === 'REQUESTED';
+        const isServicePending = (status: string | undefined | null) => 
+            status === 'REQUESTED' || status === 'PENDING';
+
+        const hasPendingLab = isServicePending(patient.labTests?.status);
+        const hasPendingRadiology = isServicePending(patient.radiology?.plan?.status);
+        const hasPendingMedicalAdmission = isServicePending(patient.medicalAdmission?.status);
+        const hasPendingSurgicalAdmission = isServicePending(patient.surgicalAdmission?.status);
 
         return !hasPendingLab && !hasPendingRadiology && !hasPendingMedicalAdmission && !hasPendingSurgicalAdmission;
     };
@@ -503,8 +507,13 @@ export default function DoctorPage() {
     }
 
     const renderPatientDetails = (patient: Patient) => {
-        const isDisabled = !!patient.doctorHasSaved;
+        const isInitialConsultSaved = !!patient.doctorHasSaved;
         const notes = patientNotes[patient.id] || patient;
+        
+        const isLabReviewing = patient.labTests?.status === 'COMPLETED';
+        const isRadiologyReviewing = patient.radiology?.plan?.status === 'COMPLETED';
+        const isAdmissionEditable = isInitialConsultSaved && (isLabReviewing || isRadiologyReviewing);
+
 
         return (
             <Card key={patient.id} className="mb-4 shadow-sm" >
@@ -516,7 +525,7 @@ export default function DoctorPage() {
                                     <User className="h-4 w-4 text-muted-foreground"/>
                                     <span>{patient.patientName} ({patient.umrno})</span>
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-2 flex-wrap justify-end">
                                     {patient.status === 'COMPLETED' && <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed</Badge>}
                                     {patient.status === 'PENDING' && !patient.doctorHasSaved && <Badge variant="destructive" className="text-xs">Pending</Badge>}
                                     
@@ -548,7 +557,7 @@ export default function DoctorPage() {
                                                                     <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setPreviewImage((notes.prescriptionImages?.[slot] || patient.prescriptionImages?.[slot]) ?? null)}> <Eye className="h-4 w-4" /> </Button>
                                                                 </DialogTrigger>
                                                             </Dialog>
-                                                            <Button variant="destructive" size="icon" className="h-8 w-8" disabled={isDisabled} onClick={() => handlePhotoChange(patient.id, slot as 0 | 1, null)}>X</Button>
+                                                            <Button variant="destructive" size="icon" className="h-8 w-8" disabled={isInitialConsultSaved} onClick={() => handlePhotoChange(patient.id, slot as 0 | 1, null)}>X</Button>
                                                         </div>
                                                     </>
                                                 ) : (
@@ -558,13 +567,13 @@ export default function DoctorPage() {
                                         ))}
                                     </div>
                                     <div className="flex gap-2 items-center">
-                                        <Button variant="outline" size="sm" onClick={() => openCameraForPatient(patient.id)} disabled={isDisabled || (notes.prescriptionImages || [null, null]).every(img => img !== null)}>
+                                        <Button variant="outline" size="sm" onClick={() => openCameraForPatient(patient.id)} disabled={isInitialConsultSaved || (notes.prescriptionImages || [null, null]).every(img => img !== null)}>
                                             <Camera className="mr-2 h-4 w-4"/> Camera
                                         </Button>
-                                        <Button asChild variant="outline" size="sm" disabled={isDisabled || (notes.prescriptionImages || [null, null]).every(img => img !== null)}>
+                                        <Button asChild variant="outline" size="sm" disabled={isInitialConsultSaved || (notes.prescriptionImages || [null, null]).every(img => img !== null)}>
                                             <Label className="cursor-pointer">
                                                 <Upload className="mr-2 h-4 w-4" /> File
-                                                <input type="file" accept="image/*" className="sr-only" onChange={(e) => handleFileSelect(e, patient.id)} disabled={isDisabled}/>
+                                                <input type="file" accept="image/*" className="sr-only" onChange={(e) => handleFileSelect(e, patient.id)} disabled={isInitialConsultSaved}/>
                                             </Label>
                                         </Button>
                                     </div>
@@ -577,7 +586,7 @@ export default function DoctorPage() {
                                             id={`${patient.id}-pharmacy`} 
                                             checked={!!notes.pharmacy}
                                             onCheckedChange={(checked) => handleNoteChange(patient.id, 'pharmacy', checked ? { status: 'PENDING' } : null)}
-                                            disabled={isDisabled}
+                                            disabled={isInitialConsultSaved}
                                         />
                                         <Label htmlFor={`${patient.id}-pharmacy`} className="text-sm font-semibold flex items-center gap-2"><Pill className="h-4 w-4" /> Issue from Pharmacy</Label>
                                     </div>
@@ -590,7 +599,7 @@ export default function DoctorPage() {
                                             id={`${patient.id}-labTests`} 
                                             checked={!!notes.labTests?.plan}
                                             onCheckedChange={(checked) => handleNoteChange(patient.id, 'labTests', checked ? { status: null, plan: { status: 'IMMEDIATE', date: null } } : { status: null, plan: null })}
-                                            disabled={isDisabled}
+                                            disabled={isInitialConsultSaved}
                                         />
                                         <Label htmlFor={`${patient.id}-labTests`} className="font-semibold flex items-center gap-2"><FlaskConical className="h-4 w-4" /> Lab Tests</Label>
                                     </div>
@@ -600,7 +609,7 @@ export default function DoctorPage() {
                                             value={(notes.labTests?.plan as any)?.status || 'IMMEDIATE'}
                                             onValueChange={(value) => handlePlanChange(patient.id, 'labTests', 'status', value as 'IMMEDIATE' | 'PLANNED')}
                                             className="flex gap-4"
-                                            disabled={isDisabled}
+                                            disabled={isInitialConsultSaved}
                                         >
                                             <div className="flex items-center space-x-2">
                                                 <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-lab-immediate`} />
@@ -617,7 +626,7 @@ export default function DoctorPage() {
                                                     <Button
                                                         variant={"outline"}
                                                         className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.labTests as any)?.plan?.date && "text-muted-foreground")}
-                                                        disabled={isDisabled}
+                                                        disabled={isInitialConsultSaved}
                                                     >
                                                         {(notes.labTests as any)?.plan?.date ? (
                                                             format(safeFormatDate((notes.labTests as any)?.plan?.date)!, "PPP")
@@ -632,7 +641,7 @@ export default function DoctorPage() {
                                                         mode="single"
                                                         selected={safeFormatDate((notes.labTests as any)?.plan?.date)}
                                                         onSelect={(date) => handlePlanChange(patient.id, 'labTests', 'date', date)}
-                                                        disabled={(date) => date < new Date() || isDisabled}
+                                                        disabled={(date) => date < new Date() || isInitialConsultSaved}
                                                         initialFocus
                                                     />
                                                 </PopoverContent>
@@ -653,7 +662,7 @@ export default function DoctorPage() {
                                                     handleNoteChange(patient.id, 'radiology', { tests: [], plan: null });
                                                 }
                                             }}
-                                            disabled={isDisabled}
+                                            disabled={isInitialConsultSaved}
                                         />
                                         <Label htmlFor={`${patient.id}-radiology-main`} className="font-semibold flex items-center gap-2"><Atom className="h-4 w-4" /> Radiology</Label>
                                     </div>
@@ -664,7 +673,7 @@ export default function DoctorPage() {
                                                     id={`${patient.id}-radiology-${test}`} 
                                                     checked={(notes.radiology?.tests || []).includes(test)}
                                                     onCheckedChange={(checked) => handleRadiologyTestChange(patient.id, test, !!checked)}
-                                                    disabled={isDisabled}
+                                                    disabled={isInitialConsultSaved}
                                                 />
                                                 <Label htmlFor={`${patient.id}-radiology-${test}`} className="text-sm font-normal">{test}</Label>
                                             </div>
@@ -676,7 +685,7 @@ export default function DoctorPage() {
                                                 value={(notes.radiology?.plan as any)?.status || 'IMMEDIATE'}
                                                 onValueChange={(value) => handlePlanChange(patient.id, 'radiology', 'status', value as 'IMMEDIATE' | 'PLANNED')}
                                                 className="flex gap-4"
-                                                disabled={isDisabled}
+                                                disabled={isInitialConsultSaved}
                                             >
                                                 <div className="flex items-center space-x-2">
                                                     <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-radiology-immediate`} />
@@ -693,7 +702,7 @@ export default function DoctorPage() {
                                                         <Button
                                                             variant={"outline"}
                                                             className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.radiology as any)?.plan?.date && "text-muted-foreground")}
-                                                            disabled={isDisabled}
+                                                            disabled={isInitialConsultSaved}
                                                         >
                                                             {(notes.radiology as any)?.plan?.date ? (
                                                                 format(safeFormatDate((notes.radiology as any)?.plan?.date)!, "PPP")
@@ -708,7 +717,7 @@ export default function DoctorPage() {
                                                             mode="single"
                                                             selected={safeFormatDate((notes.radiology as any)?.plan?.date)}
                                                             onSelect={(date) => handlePlanChange(patient.id, 'radiology', 'date', date)}
-                                                            disabled={(date) => date < new Date() || isDisabled}
+                                                            disabled={(date) => date < new Date() || isInitialConsultSaved}
                                                             initialFocus
                                                         />
                                                     </PopoverContent>
@@ -729,7 +738,7 @@ export default function DoctorPage() {
                                             id={`${patient.id}-${plan.field}`} 
                                             checked={!!notes?.[plan.field]}
                                             onCheckedChange={(checked) => handleNoteChange(patient.id, plan.field, checked ? { status: 'IMMEDIATE', date: null} : null)}
-                                            disabled={isDisabled}
+                                            disabled={isInitialConsultSaved && !isAdmissionEditable}
                                             />
                                             <Label htmlFor={`${patient.id}-${plan.field}`} className="font-semibold flex items-center gap-2"><plan.icon className="h-4 w-4" /> {plan.title}</Label>
                                         </div>
@@ -739,7 +748,7 @@ export default function DoctorPage() {
                                             value={(notes?.[plan.field] as any)?.status || 'IMMEDIATE'}
                                             onValueChange={(value) => handlePlanChange(patient.id, plan.field, 'status', value as 'IMMEDIATE' | 'PLANNED')}
                                             className="flex gap-4"
-                                            disabled={isDisabled}
+                                            disabled={isInitialConsultSaved && !isAdmissionEditable}
                                         >
                                             <div className="flex items-center space-x-2">
                                                 <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-${plan.id}-immediate`} />
@@ -756,7 +765,7 @@ export default function DoctorPage() {
                                                     <Button
                                                         variant={"outline"}
                                                         className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes?.[plan.field] as any)?.date && "text-muted-foreground")}
-                                                        disabled={isDisabled}
+                                                        disabled={isInitialConsultSaved && !isAdmissionEditable}
                                                     >
                                                         {(notes?.[plan.field] as any)?.date ? (
                                                             format(safeFormatDate((notes?.[plan.field] as any)?.date)!, "PPP")
@@ -771,7 +780,7 @@ export default function DoctorPage() {
                                                         mode="single"
                                                         selected={safeFormatDate((notes?.[plan.field] as any)?.date)}
                                                         onSelect={(date) => handlePlanChange(patient.id, plan.field, 'date', date)}
-                                                        disabled={(date) => date < new Date() || isDisabled}
+                                                        disabled={(date) => date < new Date() || (isInitialConsultSaved && !isAdmissionEditable)}
                                                         initialFocus
                                                     />
                                                 </PopoverContent>
@@ -783,13 +792,13 @@ export default function DoctorPage() {
                                 ))}
                                 
                                 <div className="flex justify-end gap-2">
-                                     {!isDisabled && (
+                                     {!isInitialConsultSaved && (
                                         <Button size="sm" onClick={() => handleSave(patient.id)}>
                                             <CheckCircle2 className="mr-2 h-4 w-4" /> Save & Update Status
                                         </Button>
                                     )}
 
-                                    {patient.status === 'PENDING' && isDisabled && areAllTestsCompleted(patient) && (
+                                    {patient.status === 'PENDING' && isInitialConsultSaved && areAllTestsCompleted(patient) && (
                                         <Button size="sm" onClick={() => handleMarkCompleted(patient.id)}>
                                             Mark as Completed
                                         </Button>
@@ -921,5 +930,7 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
 
     
