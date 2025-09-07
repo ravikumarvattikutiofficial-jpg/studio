@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { db, auth } from '@/lib/firebase';
-import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, writeBatch, setDoc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, writeBatch, setDoc, updateDoc } from 'firebase/firestore';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -22,6 +22,15 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
 import { AppPermissions, AppPage, UserProfile } from '@/lib/types';
@@ -69,6 +78,14 @@ export default function AdminPage() {
   const [newUserPassword, setNewUserPassword] = useState('');
   const [newUserPermissions, setNewUserPermissions] = useState(initialPermissions);
   const [selectedDepartments, setSelectedDepartments] = useState<Record<string, boolean>>({});
+  
+  // Edit User State
+  const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [editedUserPermissions, setEditedUserPermissions] = useState(initialPermissions);
+  const [editedSelectedDepartments, setEditedSelectedDepartments] = useState<Record<string, boolean>>({});
+  const [isUpdatingUser, setIsUpdatingUser] = useState(false);
+  
 
   const handleDepartmentSelection = (deptId: string) => {
     setSelectedDepartments(prev => ({ ...prev, [deptId]: !prev[deptId] }));
@@ -94,6 +111,73 @@ export default function AdminPage() {
         }
     }));
   };
+
+  const openEditDialog = (user: UserProfile) => {
+    setEditingUser(user);
+    setEditedUserPermissions(user.permissions || initialPermissions);
+    const initialDeptSelection: Record<string, boolean> = {};
+    if (user.departmentAccess) {
+        const userDepts = user.departmentAccess.map(d => d.toUpperCase());
+        departments.forEach(dept => {
+            if (userDepts.includes(dept.name.toUpperCase())) {
+                initialDeptSelection[dept.id] = true;
+            }
+        });
+    }
+    setEditedSelectedDepartments(initialDeptSelection);
+    setIsEditDialogOpen(true);
+  };
+
+  const handleEditPermissionChange = (page: AppPage, type: 'read' | 'write', checked: boolean) => {
+    setEditedUserPermissions(prev => ({
+        ...prev,
+        [page]: {
+            ...prev[page],
+            [type]: checked
+        }
+    }));
+  };
+
+  const handleEditDepartmentSelection = (deptId: string) => {
+    setEditedSelectedDepartments(prev => ({ ...prev, [deptId]: !prev[deptId] }));
+  };
+
+  const handleEditSelectAllDepartments = () => {
+    const areAllSelected = departments.every(dept => editedSelectedDepartments[dept.id]);
+    const newSelected: Record<string, boolean> = {};
+    if (!areAllSelected) {
+      departments.forEach(dept => {
+        newSelected[dept.id] = true;
+      });
+    }
+    setEditedSelectedDepartments(newSelected);
+  };
+
+  const handleUpdateUserPermissions = async () => {
+    if (!editingUser) return;
+    setIsUpdatingUser(true);
+    
+    const selectedDeptNames = departments
+      .filter(d => editedSelectedDepartments[d.id])
+      .map(d => d.name);
+
+    try {
+        const userRef = doc(db, 'users', editingUser.uid);
+        await updateDoc(userRef, {
+            permissions: editedUserPermissions,
+            departmentAccess: selectedDeptNames
+        });
+        toast({ title: "Success", description: `Permissions for ${editingUser.email} updated.` });
+        setIsEditDialogOpen(false);
+        setEditingUser(null);
+        fetchData();
+    } catch(error: any) {
+        toast({ variant: 'destructive', title: "Update Failed", description: error.message });
+    } finally {
+        setIsUpdatingUser(false);
+    }
+  };
+
 
     const handleCreateUser = async () => {
         setIsSubmittingUser(true);
@@ -176,8 +260,8 @@ export default function AdminPage() {
       const usersQuery = query(collection(db, 'users'), orderBy('email'));
       const usersSnapshot = await getDocs(usersQuery);
       const usersList = usersSnapshot.docs.map(doc => ({
-        ...(doc.data() as Omit<UserProfile, 'uid'>),
         uid: doc.id,
+        ...(doc.data() as Omit<UserProfile, 'uid'>),
       }));
       setUsers(usersList);
 
@@ -583,7 +667,7 @@ export default function AdminPage() {
                                                     <div className="flex items-center gap-1.5">
                                                         <Checkbox 
                                                             id={`${key}-read`} 
-                                                            checked={newUserPermissions[key].read}
+                                                            checked={newUserPermissions[key]?.read || false}
                                                             onCheckedChange={(checked) => handlePermissionChange(key, 'read', !!checked)}
                                                         />
                                                         <Label htmlFor={`${key}-read`} className="text-xs font-normal">View</Label>
@@ -591,7 +675,7 @@ export default function AdminPage() {
                                                      <div className="flex items-center gap-1.5">
                                                         <Checkbox 
                                                             id={`${key}-write`}
-                                                            checked={newUserPermissions[key].write}
+                                                            checked={newUserPermissions[key]?.write || false}
                                                             onCheckedChange={(checked) => handlePermissionChange(key, 'write', !!checked)}
                                                         />
                                                         <Label htmlFor={`${key}-write`} className="text-xs font-normal">Edit</Label>
@@ -671,7 +755,7 @@ export default function AdminPage() {
                                                     </TableCell>
                                                     <TableCell className="text-right">
                                                         <div className="flex gap-2 justify-end">
-                                                            <Button variant="outline" size="sm" disabled>
+                                                            <Button variant="outline" size="sm" onClick={() => openEditDialog(user)}>
                                                                 <Edit className="mr-2 h-4 w-4" /> Permissions
                                                             </Button>
                                                             <Button variant="outline" size="sm" disabled>
@@ -693,6 +777,80 @@ export default function AdminPage() {
                 </AccordionContent>
             </AccordionItem>
         </Accordion>
+        
+        <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+            <DialogContent className="sm:max-w-2xl">
+                <DialogHeader>
+                <DialogTitle>Edit Permissions for {editingUser?.email}</DialogTitle>
+                <DialogDescription>
+                    Adjust page access and department restrictions for this user.
+                </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-4">
+                    <div>
+                        <Label className="font-semibold text-sm">Page Permissions</Label>
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-2 p-4 border rounded-md">
+                            {(Object.keys(AppPermissions) as AppPage[]).map((key) => (
+                                <div key={key} className="space-y-2">
+                                    <Label className="font-medium">{AppPermissions[key]}</Label>
+                                    <div className="flex items-center gap-4">
+                                        <div className="flex items-center gap-1.5">
+                                            <Checkbox 
+                                                id={`edit-${key}-read`} 
+                                                checked={editedUserPermissions[key]?.read || false}
+                                                onCheckedChange={(checked) => handleEditPermissionChange(key, 'read', !!checked)}
+                                            />
+                                            <Label htmlFor={`edit-${key}-read`} className="text-xs font-normal">View</Label>
+                                        </div>
+                                        <div className="flex items-center gap-1.5">
+                                            <Checkbox 
+                                                id={`edit-${key}-write`}
+                                                checked={editedUserPermissions[key]?.write || false}
+                                                onCheckedChange={(checked) => handleEditPermissionChange(key, 'write', !!checked)}
+                                            />
+                                            <Label htmlFor={`edit-${key}-write`} className="text-xs font-normal">Edit</Label>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="space-y-2">
+                        <Label className="font-semibold text-sm">Doctor View Department Access</Label>
+                        <div className="p-4 border rounded-md space-y-2">
+                            <div className="flex items-center justify-between">
+                                <Label htmlFor="edit-select-all-depts" className="font-medium">All Departments</Label>
+                                <Checkbox
+                                    id="edit-select-all-depts"
+                                    onCheckedChange={handleEditSelectAllDepartments}
+                                    checked={departments.length > 0 && departments.every(dept => editedSelectedDepartments[dept.id])}
+                                />
+                            </div>
+                            <hr />
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto">
+                                {departments.map(dept => (
+                                    <div key={`edit-dept-${dept.id}`} className="flex items-center gap-2">
+                                        <Checkbox
+                                            id={`edit-dept-cb-${dept.id}`}
+                                            checked={!!editedSelectedDepartments[dept.id]}
+                                            onCheckedChange={() => handleEditDepartmentSelection(dept.id)}
+                                        />
+                                        <Label htmlFor={`edit-dept-cb-${dept.id}`} className="text-sm font-normal">{dept.name}</Label>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <DialogFooter>
+                <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>Cancel</Button>
+                <Button onClick={handleUpdateUserPermissions} disabled={isUpdatingUser}>
+                    {isUpdatingUser && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Save Changes
+                </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
   );
 }
