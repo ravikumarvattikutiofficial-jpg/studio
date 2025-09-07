@@ -157,15 +157,15 @@ export default function LoginPage() {
                   </FormItem>
                 )}
               />
-              <div className="flex items-center justify-between">
-                <Link href="/forgot-password" passHref>
-                  <Button variant="link" className="px-0">Forgot Password?</Button>
-                </Link>
-              </div>
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <LogIn className="mr-2 h-4 w-4" />}
                 Sign In
               </Button>
+               <div className="text-center">
+                <Link href="/forgot-password" passHref>
+                  <Button variant="link" className="px-0">Forgot Password?</Button>
+                </Link>
+              </div>
             </form>
           </Form>
         </CardContent>
