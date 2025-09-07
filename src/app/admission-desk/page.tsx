@@ -8,7 +8,7 @@ import type { Patient, Plan } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, ClipboardCheck, CheckCircle, XCircle, Search, X } from 'lucide-react';
+import { Loader2, ClipboardCheck, CheckCircle, XCircle, Save } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   AlertDialog,
@@ -26,7 +26,6 @@ import { DateRangePicker } from '@/components/date-range-picker';
 import { DateRange } from 'react-day-picker';
 import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import React from 'react';
 
 const getTodaysDateRange = (): DateRange => {
@@ -106,6 +105,24 @@ export default function AdmissionDeskPage() {
         fetchAdmissionRequests();
     }, [fetchAdmissionRequests]);
 
+    const handleSaveRemarks = async (
+        patientId: string,
+        admissionType: 'medicalAdmission' | 'surgicalAdmission'
+    ) => {
+        const patientRef = doc(db, 'patients', patientId);
+        try {
+            const currentRemarks = remarks[patientId] || '';
+            await updateDoc(patientRef, {
+                [`${admissionType}.remarks`]: currentRemarks,
+            });
+            toast({ title: 'Success', description: 'Remarks saved successfully.' });
+            fetchAdmissionRequests(); // Refetch to show updated remarks in the table
+        } catch (error) {
+            console.error('Error saving remarks:', error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to save remarks.' });
+        }
+    };
+
     const handleUpdateRequest = async (
         patientId: string, 
         admissionType: 'medicalAdmission' | 'surgicalAdmission',
@@ -137,25 +154,25 @@ export default function AdmissionDeskPage() {
                     return false;
                 }
 
-                // Immediate admissions (no date) are always checked against today
-                if (!admission.date) {
-                    const today = new Date();
+                // Immediate admissions (no date) are always checked against today if no date range is set
+                if (!admission.date && !dateRange?.from) {
+                     const today = new Date();
                     return isWithinInterval(patient.registeredAt as Date, {
                         start: startOfDay(today),
                         end: endOfDay(today)
                     });
                 }
-
-                // Planned admissions are checked against the selected date range
+                
+                // Planned admissions or immediate admissions with a date range are checked against the selected date range
                 if (dateRange?.from) {
-                    const admissionDate = (admission.date as Timestamp).toDate();
-                     return isWithinInterval(admissionDate, {
+                    const checkDate = admission.date ? (admission.date as Timestamp).toDate() : (patient.registeredAt as Date);
+                     return isWithinInterval(checkDate, {
                         start: startOfDay(dateRange.from),
                         end: endOfDay(dateRange.to || dateRange.from)
                     });
                 }
                 
-                return false;
+                return true;
             };
 
             return checkAdmission(patient.medicalAdmission) || checkAdmission(patient.surgicalAdmission);
@@ -170,20 +187,11 @@ export default function AdmissionDeskPage() {
         const currentStatus = admission.status;
         const isActionable = currentStatus === 'REQUESTED';
 
-        // Additional check to ensure it falls in the current filter
-        const admissionDate = admission.date ? (admission.date as Timestamp).toDate() : null;
-        if(admissionDate){
-            if (!dateRange?.from || !isWithinInterval(admissionDate, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to || dateRange.from) })) {
-                return null;
-            }
-        } else {
-             if (!isWithinInterval(patient.registeredAt as Date, { start: startOfDay(new Date()), end: endOfDay(new Date()) })) {
-                 if(!dateRange || !isWithinInterval(patient.registeredAt as Date, { start: startOfDay(dateRange.from!), end: endOfDay(dateRange.to || dateRange.from!)})){
-                    return null;
-                 }
-            }
+        const checkDate = admission.date ? (admission.date as Timestamp).toDate() : (patient.registeredAt as Date);
+        
+        if (dateRange?.from && !isWithinInterval(checkDate, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to || dateRange.from) })) {
+            return null;
         }
-
 
         return (
             <TableRow key={`${patient.id}-${admissionType}`}>
@@ -202,10 +210,11 @@ export default function AdmissionDeskPage() {
                         {currentStatus === 'REQUESTED' ? 'PENDING' : currentStatus}
                     </Badge>
                 </TableCell>
+                <TableCell className="max-w-[200px] truncate">{admission.remarks}</TableCell>
                 <TableCell className="text-right">
                     <Popover>
                         <PopoverTrigger asChild>
-                            <Button variant="outline" size="sm" disabled={!isActionable}>
+                            <Button variant="outline" size="sm" >
                                 Update
                             </Button>
                         </PopoverTrigger>
@@ -223,13 +232,20 @@ export default function AdmissionDeskPage() {
                                     onChange={(e) => setRemarks(prev => ({...prev, [patient.id]: e.target.value}))}
                                 />
                                 <div className="flex gap-2">
-                                    <Button size="sm" className="w-full" onClick={() => handleUpdateRequest(patient.id, admissionType, 'ADMITTED')}>
-                                        <CheckCircle className="mr-2 h-4 w-4" /> Admit
-                                    </Button>
-                                    <Button variant="destructive" size="sm" className="w-full" onClick={() => handleUpdateRequest(patient.id, admissionType, 'CANCELLED')}>
-                                        <XCircle className="mr-2 h-4 w-4" /> Cancel
+                                     <Button size="sm" variant="outline" className="flex-1" onClick={() => handleSaveRemarks(patient.id, admissionType)}>
+                                        <Save className="mr-2 h-4 w-4" /> Save Remarks
                                     </Button>
                                 </div>
+                                {isActionable && (
+                                     <div className="flex gap-2">
+                                        <Button size="sm" className="w-full" onClick={() => handleUpdateRequest(patient.id, admissionType, 'ADMITTED')}>
+                                            <CheckCircle className="mr-2 h-4 w-4" /> Admit
+                                        </Button>
+                                        <Button variant="destructive" size="sm" className="w-full" onClick={() => handleUpdateRequest(patient.id, admissionType, 'CANCELLED')}>
+                                            <XCircle className="mr-2 h-4 w-4" /> Cancel
+                                        </Button>
+                                    </div>
+                                )}
                             </div>
                         </PopoverContent>
                     </Popover>
@@ -280,6 +296,7 @@ export default function AdmissionDeskPage() {
                                     <TableHead>Type</TableHead>
                                     <TableHead>Date</TableHead>
                                     <TableHead>Status</TableHead>
+                                    <TableHead>Remarks</TableHead>
                                     <TableHead className="text-right">Actions</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -298,5 +315,3 @@ export default function AdmissionDeskPage() {
         </div>
     );
 }
-
-    
