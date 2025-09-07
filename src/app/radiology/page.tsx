@@ -170,6 +170,7 @@ export default function RadiologyPage() {
                                                 <TableRow>
                                                     <TableHead>UMR No.</TableHead>
                                                     <TableHead>Patient Name</TableHead>
+                                                    <TableHead>Contact No.</TableHead>
                                                     <TableHead>Requesting Doctor</TableHead>
                                                     <TableHead>Status</TableHead>
                                                     <TableHead className="text-right">Actions</TableHead>
@@ -180,6 +181,7 @@ export default function RadiologyPage() {
                                                     <TableRow key={patient.id}>
                                                         <TableCell className="font-medium">{patient.umrno}</TableCell>
                                                         <TableCell>{patient.patientName}</TableCell>
+                                                        <TableCell>{patient.contactNumber}</TableCell>
                                                         <TableCell>Dr. {patient.doctorName}</TableCell>
                                                         <TableCell>
                                                             <Badge variant={
@@ -239,5 +241,7 @@ export default function RadiologyPage() {
         </div>
     );
 }
+
+    
 
     

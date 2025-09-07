@@ -197,6 +197,7 @@ export default function AdmissionDeskPage() {
             <TableRow key={`${patient.id}-${admissionType}`}>
                 <TableCell className="font-medium">{patient.umrno}</TableCell>
                 <TableCell>{patient.patientName}</TableCell>
+                <TableCell>{patient.contactNumber}</TableCell>
                 <TableCell>Dr. {patient.doctorName}</TableCell>
                 <TableCell>{admissionType === 'medicalAdmission' ? 'Medical' : 'Surgical'}</TableCell>
                  <TableCell>
@@ -292,6 +293,7 @@ export default function AdmissionDeskPage() {
                                 <TableRow>
                                     <TableHead>UMR No.</TableHead>
                                     <TableHead>Patient Name</TableHead>
+                                    <TableHead>Contact No.</TableHead>
                                     <TableHead>Doctor</TableHead>
                                     <TableHead>Type</TableHead>
                                     <TableHead>Date</TableHead>
@@ -315,3 +317,5 @@ export default function AdmissionDeskPage() {
         </div>
     );
 }
+
+    

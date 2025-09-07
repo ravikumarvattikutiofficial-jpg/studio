@@ -130,6 +130,7 @@ export default function PharmacyPage() {
                                 <TableRow>
                                     <TableHead>UMR No.</TableHead>
                                     <TableHead>Patient Name</TableHead>
+                                    <TableHead>Contact No.</TableHead>
                                     <TableHead>Requesting Doctor</TableHead>
                                     <TableHead>Time</TableHead>
                                     <TableHead>Status</TableHead>
@@ -141,6 +142,7 @@ export default function PharmacyPage() {
                                     <TableRow key={patient.id}>
                                         <TableCell className="font-medium">{patient.umrno}</TableCell>
                                         <TableCell>{patient.patientName}</TableCell>
+                                        <TableCell>{patient.contactNumber}</TableCell>
                                         <TableCell>Dr. {patient.doctorName}</TableCell>
                                         <TableCell>{format(patient.registeredAt as Date, 'p')}</TableCell>
                                         <TableCell>
@@ -181,5 +183,7 @@ export default function PharmacyPage() {
         </div>
     );
 }
+
+    
 
     
