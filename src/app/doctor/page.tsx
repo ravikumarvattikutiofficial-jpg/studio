@@ -93,7 +93,7 @@ export default function DoctorPage() {
             const [deptSnapshot, doctorSnapshot, patientSnapshot] = await Promise.all([
                 getDocs(deptQuery),
                 getDocs(doctorQuery),
-                getDocs(patientSnapshot)
+                getDocs(patientQuery)
             ]);
             
             const allPatients = patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
@@ -124,7 +124,7 @@ export default function DoctorPage() {
                         };
 
                         doctorPatients.forEach(p => {
-                            if (p.status === 'COMPLETED') {
+                           if (p.status === 'COMPLETED') {
                                 counts.completed++;
                             } else {
                                 if (!p.doctorHasSaved) {
@@ -522,15 +522,17 @@ export default function DoctorPage() {
                                     <span>{patient.patientName} ({patient.umrno})</span>
                                 </div>
                                 <div className="flex items-center gap-2 flex-wrap justify-end">
-                                    {patient.status === 'COMPLETED' ? <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed</Badge>
-                                      : !patient.doctorHasSaved ? <Badge variant="destructive" className="text-xs">Pending</Badge>
-                                      : <>
-                                          {patient.labTests?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending</Badge>}
-                                          {patient.labTests?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Completed</Badge>}
-                                          {patient.radiology?.plan?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending</Badge>}
-                                          {patient.radiology?.plan?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Completed</Badge>}
-                                      </>
-                                    }
+                                     {patient.status === 'COMPLETED' ? (
+                                        <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed</Badge>
+                                    ) : (
+                                        <>
+                                            {!patient.doctorHasSaved && <Badge variant="destructive" className="text-xs">Pending Consult</Badge>}
+                                            {patient.labTests?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending</Badge>}
+                                            {patient.labTests?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Completed</Badge>}
+                                            {patient.radiology?.plan?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending</Badge>}
+                                            {patient.radiology?.plan?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Completed</Badge>}
+                                        </>
+                                    )}
                                     <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'} className="text-xs">{patient.appointmentType}</Badge>
                                 </div>
                             </div>
@@ -725,8 +727,8 @@ export default function DoctorPage() {
 
 
                                 {[
-                                    { id: 'medicalAdmission', title: 'Medical Admission', icon: Hospital, field: 'medicalAdmission' as const, editable: isMedicalAdmissionEditable },
-                                    { id: 'surgicalAdmission', title: 'Surgical Admission', icon: Scissors, field: 'surgicalAdmission' as const, editable: isSurgicalAdmissionEditable },
+                                    { id: 'medicalAdmission', title: 'Medical Admission', icon: Hospital, field: 'medicalAdmission' as const, editable: isMedicalAdmissionEditable && !patient.medicalAdmission },
+                                    { id: 'surgicalAdmission', title: 'Surgical Admission', icon: Scissors, field: 'surgicalAdmission' as const, editable: isSurgicalAdmissionEditable && !patient.surgicalAdmission },
                                 ].map(plan => (
                                      <div key={plan.id} className="space-y-3">
                                         <div className="flex items-center gap-2">
@@ -853,10 +855,10 @@ export default function DoctorPage() {
                                             </Badge>
                                         </div>
                                         <div className="flex gap-1 flex-wrap justify-end">
-                                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">C: {dept.completedCount}</Badge>
-                                            <Badge variant="destructive" className="text-xs">P: {dept.pendingCount}</Badge>
-                                            {dept.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">LP: {dept.labPendingCount}</Badge>}
-                                            {dept.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">RP: {dept.radiologyPendingCount}</Badge>}
+                                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed: {dept.completedCount}</Badge>
+                                            <Badge variant="destructive" className="text-xs">Pending: {dept.pendingCount}</Badge>
+                                            {dept.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending: {dept.labPendingCount}</Badge>}
+                                            {dept.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending: {dept.radiologyPendingCount}</Badge>}
                                         </div>
                                     </div>
                                 </AccordionTrigger>
