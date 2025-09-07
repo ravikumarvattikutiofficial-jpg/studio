@@ -22,6 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 
 interface Doctor {
@@ -945,14 +946,21 @@ export default function DoctorPage() {
             {renderHeader()}
             
             <div className="flex-grow overflow-y-auto p-1 sm:p-2">
-                 <Accordion type="single" collapsible className="w-full space-y-2">
+                 <Accordion type="multiple" className="w-full space-y-2">
                     {departments.map(dept => (
                         <Card key={dept.id} className="shadow-sm">
                             <AccordionItem value={dept.id} className="border-b-0">
                                 <AccordionTrigger className="p-2 hover:no-underline text-sm sm:text-base font-semibold">
                                      <div className="flex justify-between items-center w-full gap-2">
-                                        <div className="flex flex-col items-start gap-1 truncate">
-                                            <h3 className="text-primary truncate font-bold text-sm">{dept.name}</h3>
+                                        <div className="flex flex-col items-start gap-1 overflow-hidden">
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <h3 className="text-primary font-bold text-sm truncate">{dept.name}</h3>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>{dept.name}</p>
+                                                </TooltipContent>
+                                            </Tooltip>
                                             <span className="text-xs text-muted-foreground">
                                                 ({dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'})
                                             </span>
@@ -1028,7 +1036,5 @@ export default function DoctorPage() {
         </div>
     );
 }
-
-    
 
     
