@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PlusCircle, Trash2, UserPlus, Users, Upload } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, UserPlus, Users, Upload, Settings } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import {
   AlertDialog,
@@ -273,155 +273,173 @@ export default function AdminPage() {
 
 
   return (
-    <div className="space-y-8">
-      <Card className="shadow-lg">
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <Upload className="w-6 h-6 text-primary" />
-            <div>
-              <CardTitle>Bulk Data Management</CardTitle>
-              <CardDescription>
-                Upload a CSV or XLSX file to replace all department and doctor data.
-                The file must have two columns with headers: `Department` and `DoctorName`.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Input id="file-upload" type="file" accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel" onChange={handleFileChange} />
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button disabled={!selectedFile || isUploading}>
-                  {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4"/>}
-                  Upload & Replace Data
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    This action is irreversible. It will permanently delete all current departments and doctors and replace them with the data from your file.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleBulkUpload}>Continue</AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
-        </CardContent>
-      </Card>
-      
-      <Card className="shadow-lg">
-        <CardHeader>
-           <div className="flex items-center gap-3">
-            <Users className="w-6 h-6 text-primary" />
-            <div>
-              <CardTitle>Departments & Doctors</CardTitle>
-              <CardDescription>Manage doctors within each department. You can add a new department using the form inside the accordion.</CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-           {isLoading ? (
-                <div className="flex justify-center items-center py-10">
-                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                </div>
-            ) : (
-              <Accordion type="single" collapsible className="w-full">
-                  {departments.map((dept) => (
-                      <AccordionItem value={dept.id} key={dept.id}>
-                          <div className="flex items-center justify-between hover:bg-secondary/50 rounded-md">
-                              <AccordionTrigger className="flex-1 px-4 py-3 text-sm font-semibold">
-                                  <div className="flex items-center gap-3">
-                                      <span>{dept.name}</span>
-                                      <span className="text-xs font-normal text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">
-                                          {dept.doctors.length} {dept.doctors.length === 1 ? 'doctor' : 'doctors'}
-                                      </span>
-                                  </div>
-                              </AccordionTrigger>
-                              <AlertDialog>
+    <div className="space-y-4">
+        <Accordion type="single" collapsible className="w-full">
+            <AccordionItem value="item-1">
+                <AccordionTrigger>
+                    <div className="flex items-center gap-3">
+                        <Settings className="w-6 h-6 text-primary" />
+                        <div>
+                            <h3 className="text-lg font-semibold">Doctor & Department Management</h3>
+                            <p className="text-sm text-muted-foreground">Manage master lists for doctors and departments.</p>
+                        </div>
+                    </div>
+                </AccordionTrigger>
+                <AccordionContent>
+                    <div className="space-y-8 pt-4">
+                        <Card className="shadow-lg">
+                            <CardHeader>
+                            <div className="flex items-center gap-3">
+                                <Upload className="w-6 h-6 text-primary" />
+                                <div>
+                                <CardTitle>Bulk Data Management</CardTitle>
+                                <CardDescription>
+                                    Upload a CSV or XLSX file to replace all department and doctor data.
+                                    The file must have two columns with headers: `Department` and `DoctorName`.
+                                </CardDescription>
+                                </div>
+                            </div>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                            <Input id="file-upload" type="file" accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel" onChange={handleFileChange} />
+                                <AlertDialog>
                                 <AlertDialogTrigger asChild>
-                                  <Button variant="ghost" size="icon" className="h-8 w-8 mr-2 text-destructive" disabled={dept.doctors.length > 0}>
-                                      <Trash2 className="h-4 w-4" />
-                                  </Button>
+                                    <Button disabled={!selectedFile || isUploading}>
+                                    {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4"/>}
+                                    Upload & Replace Data
+                                    </Button>
                                 </AlertDialogTrigger>
                                 <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                    <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                                     <AlertDialogDescription>
-                                      This will permanently delete the department. This action cannot be undone.
+                                        This action is irreversible. It will permanently delete all current departments and doctors and replace them with the data from your file.
                                     </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
                                     <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => handleDeleteDepartment(dept.id)}>Continue</AlertDialogAction>
-                                  </AlertDialogFooter>
+                                    <AlertDialogAction onClick={handleBulkUpload}>Continue</AlertDialogAction>
+                                    </AlertDialogFooter>
                                 </AlertDialogContent>
-                              </AlertDialog>
-                          </div>
-                          <AccordionContent className="p-4 bg-secondary/30 rounded-b-md border-t">
-                              <div className="space-y-4">
-                                   <div className="space-y-2">
-                                      <h4 className="text-sm font-semibold flex items-center gap-2"><UserPlus className="h-4 w-4"/> Add New Doctor</h4>
-                                      <div className="flex gap-2">
-                                          <Input
-                                              placeholder="New Doctor Name"
-                                              value={dept.newDoctorName}
-                                              onChange={(e) => handleDoctorNameChange(dept.id, e.target.value)}
-                                          />
-                                          <Button size="sm" onClick={() => handleAddDoctor(dept)}>
-                                              <PlusCircle className="mr-2 h-4 w-4" /> Add
-                                          </Button>
-                                      </div>
-                                   </div>
-                                   <div className="space-y-2">
-                                      {dept.doctors.length > 0 ? dept.doctors.map(doctor => (
-                                          <div key={doctor.id} className="flex items-center justify-between p-2 rounded-md bg-background hover:shadow-sm">
-                                              <span className="font-medium text-sm">{doctor.name}</span>
-                                              <AlertDialog>
-                                                <AlertDialogTrigger asChild>
-                                                   <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
-                                                      <Trash2 className="h-4 w-4" />
-                                                   </Button>
-                                                </AlertDialogTrigger>
-                                                <AlertDialogContent>
-                                                  <AlertDialogHeader>
-                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                    <AlertDialogDescription>
-                                                      This will permanently delete the doctor. This action cannot be undone.
-                                                    </AlertDialogDescription>
-                                                  </AlertDialogHeader>
-                                                  <AlertDialogFooter>
-                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={() => handleDeleteDoctor(doctor.id)}>Continue</AlertDialogAction>
-                                                  </AlertDialogFooter>
-                                                </AlertDialogContent>
-                                              </AlertDialog>
-                                          </div>
-                                      )) : (
-                                          <p className="text-sm text-muted-foreground text-center p-2">No doctors in this department yet.</p>
-                                      )}
-                                   </div>
-                              </div>
-                          </AccordionContent>
-                      </AccordionItem>
-                  ))}
-                   <div className="border-t pt-4 mt-4">
-                      <h3 className="text-sm font-semibold mb-2">Add New Department</h3>
-                      <div className="flex gap-2">
-                          <Input
-                              placeholder="New Department Name"
-                              value={newDepartment}
-                              onChange={(e) => setNewDepartment(e.target.value)}
-                          />
-                          <Button onClick={handleAddDepartment}><PlusCircle className="mr-2 h-4 w-4" /> Add Department</Button>
-                      </div>
-                  </div>
-              </Accordion>
-            )}
-        </CardContent>
-      </Card>
+                                </AlertDialog>
+                            </CardContent>
+                        </Card>
+                        
+                        <Card className="shadow-lg">
+                            <CardHeader>
+                            <div className="flex items-center gap-3">
+                                <Users className="w-6 h-6 text-primary" />
+                                <div>
+                                <CardTitle>Departments & Doctors</CardTitle>
+                                <CardDescription>Manage doctors within each department. You can add a new department using the form inside the accordion.</CardDescription>
+                                </div>
+                            </div>
+                            </CardHeader>
+                            <CardContent>
+                            {isLoading ? (
+                                    <div className="flex justify-center items-center py-10">
+                                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                                    </div>
+                                ) : (
+                                <Accordion type="single" collapsible className="w-full">
+                                    {departments.map((dept) => (
+                                        <AccordionItem value={dept.id} key={dept.id}>
+                                            <div className="flex items-center justify-between hover:bg-secondary/50 rounded-md">
+                                                <AccordionTrigger className="flex-1 px-4 py-3 text-sm font-semibold">
+                                                    <div className="flex items-center gap-3">
+                                                        <span>{dept.name}</span>
+                                                        <span className="text-xs font-normal text-muted-foreground bg-secondary px-2 py-0.5 rounded-full">
+                                                            {dept.doctors.length} {dept.doctors.length === 1 ? 'doctor' : 'doctors'}
+                                                        </span>
+                                                    </div>
+                                                </AccordionTrigger>
+                                                <AlertDialog>
+                                                    <AlertDialogTrigger asChild>
+                                                    <Button variant="ghost" size="icon" className="h-8 w-8 mr-2 text-destructive" disabled={dept.doctors.length > 0}>
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </Button>
+                                                    </AlertDialogTrigger>
+                                                    <AlertDialogContent>
+                                                    <AlertDialogHeader>
+                                                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                        <AlertDialogDescription>
+                                                        This will permanently delete the department. This action cannot be undone.
+                                                        </AlertDialogDescription>
+                                                    </AlertDialogHeader>
+                                                    <AlertDialogFooter>
+                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                        <AlertDialogAction onClick={() => handleDeleteDepartment(dept.id)}>Continue</AlertDialogAction>
+                                                    </AlertDialogFooter>
+                                                    </AlertDialogContent>
+                                                </AlertDialog>
+                                            </div>
+                                            <AccordionContent className="p-4 bg-secondary/30 rounded-b-md border-t">
+                                                <div className="space-y-4">
+                                                    <div className="space-y-2">
+                                                        <h4 className="text-sm font-semibold flex items-center gap-2"><UserPlus className="h-4 w-4"/> Add New Doctor</h4>
+                                                        <div className="flex gap-2">
+                                                            <Input
+                                                                placeholder="New Doctor Name"
+                                                                value={dept.newDoctorName}
+                                                                onChange={(e) => handleDoctorNameChange(dept.id, e.target.value)}
+                                                            />
+                                                            <Button size="sm" onClick={() => handleAddDoctor(dept)}>
+                                                                <PlusCircle className="mr-2 h-4 w-4" /> Add
+                                                            </Button>
+                                                        </div>
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        {dept.doctors.length > 0 ? dept.doctors.map(doctor => (
+                                                            <div key={doctor.id} className="flex items-center justify-between p-2 rounded-md bg-background hover:shadow-sm">
+                                                                <span className="font-medium text-sm">{doctor.name}</span>
+                                                                <AlertDialog>
+                                                                    <AlertDialogTrigger asChild>
+                                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive">
+                                                                        <Trash2 className="h-4 w-4" />
+                                                                    </Button>
+                                                                    </AlertDialogTrigger>
+                                                                    <AlertDialogContent>
+                                                                    <AlertDialogHeader>
+                                                                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                                        <AlertDialogDescription>
+                                                                        This will permanently delete the doctor. This action cannot be undone.
+                                                                        </AlertDialogDescription>
+                                                                    </AlertDialogHeader>
+                                                                    <AlertDialogFooter>
+                                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                        <AlertDialogAction onClick={() => handleDeleteDoctor(doctor.id)}>Continue</AlertDialogAction>
+                                                                    </AlertDialogFooter>
+                                                                    </AlertDialogContent>
+                                                                </AlertDialog>
+                                                            </div>
+                                                        )) : (
+                                                            <p className="text-sm text-muted-foreground text-center p-2">No doctors in this department yet.</p>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </AccordionContent>
+                                        </AccordionItem>
+                                    ))}
+                                    <div className="border-t pt-4 mt-4">
+                                        <h3 className="text-sm font-semibold mb-2">Add New Department</h3>
+                                        <div className="flex gap-2">
+                                            <Input
+                                                placeholder="New Department Name"
+                                                value={newDepartment}
+                                                onChange={(e) => setNewDepartment(e.target.value)}
+                                            />
+                                            <Button onClick={handleAddDepartment}><PlusCircle className="mr-2 h-4 w-4" /> Add Department</Button>
+                                        </div>
+                                    </div>
+                                </Accordion>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </div>
+                </AccordionContent>
+            </AccordionItem>
+        </Accordion>
     </div>
   );
-}
+
+    
