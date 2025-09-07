@@ -50,6 +50,7 @@ export const AppPermissions = {
     'pharmacy': 'Pharmacy',
     'admission-desk': 'Admission Desk',
     'admin': 'Admin',
+    'reports': 'Reports',
 } as const;
 
 export type AppPage = keyof typeof AppPermissions;
@@ -68,3 +69,5 @@ export interface UserProfile {
   departmentAccess?: string[]; // Array of department names
   locked: boolean;
 }
+
+    
