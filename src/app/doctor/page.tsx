@@ -116,20 +116,27 @@ export default function DoctorPage() {
                     .map(d => {
                         const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.patientName));
                         
-                        let completedCount = 0;
-                        let pendingCount = 0;
-                        let labPendingCount = 0;
-                        let radiologyPendingCount = 0;
+                        const counts = {
+                            completed: 0,
+                            pending: 0,
+                            labPending: 0,
+                            radiologyPending: 0,
+                        };
 
                         doctorPatients.forEach(p => {
                             if (p.status === 'COMPLETED') {
-                                completedCount++;
-                            } else { 
+                                counts.completed++;
+                            } else {
+                                // A patient is pending if doctor hasn't saved yet
                                 if (!p.doctorHasSaved) {
-                                    pendingCount++;
-                                } else {
-                                    if (p.labTests?.status === 'REQUESTED') labPendingCount++;
-                                    if (p.radiology?.plan?.status === 'REQUESTED') radiologyPendingCount++;
+                                    counts.pending++;
+                                }
+                                // Check for pending services separately
+                                if (p.labTests?.status === 'REQUESTED') {
+                                    counts.labPending++;
+                                }
+                                if (p.radiology?.plan?.status === 'REQUESTED') {
+                                    counts.radiologyPending++;
                                 }
                             }
                         });
@@ -137,34 +144,30 @@ export default function DoctorPage() {
                         return {
                             ...d,
                             patients: doctorPatients,
-                            completedCount,
-                            pendingCount,
-                            labPendingCount,
-                            radiologyPendingCount,
+                            completedCount: counts.completed,
+                            pendingCount: counts.pending,
+                            labPendingCount: counts.labPending,
+                            radiologyPendingCount: counts.radiologyPending,
                         }
                     })
                     .filter(d => d.patients.length > 0);
 
-                let deptCompletedCount = 0;
-                let deptPendingCount = 0;
-                let deptLabPendingCount = 0;
-                let deptRadiologyPendingCount = 0;
-
-                doctorsInDept.forEach(doc => {
-                    deptCompletedCount += doc.completedCount;
-                    deptPendingCount += doc.pendingCount;
-                    deptLabPendingCount += doc.labPendingCount;
-                    deptRadiologyPendingCount += doc.radiologyPendingCount;
-                });
+                const deptCounts = doctorsInDept.reduce((acc, doc) => {
+                    acc.completed += doc.completedCount;
+                    acc.pending += doc.pendingCount;
+                    acc.labPending += doc.labPendingCount;
+                    acc.radiologyPending += doc.radiologyPendingCount;
+                    return acc;
+                }, { completed: 0, pending: 0, labPending: 0, radiologyPending: 0 });
 
                 return { 
                     id: deptDoc.id, 
                     name: deptName, 
                     doctors: doctorsInDept, 
-                    completedCount: deptCompletedCount, 
-                    pendingCount: deptPendingCount,
-                    labPendingCount: deptLabPendingCount,
-                    radiologyPendingCount: deptRadiologyPendingCount,
+                    completedCount: deptCounts.completed, 
+                    pendingCount: deptCounts.pending,
+                    labPendingCount: deptCounts.labPending,
+                    radiologyPendingCount: deptCounts.radiologyPending,
                 };
             }).filter(d => d.doctors.flatMap(doc => doc.patients).length > 0);
 
@@ -323,47 +326,60 @@ export default function DoctorPage() {
     }, [photo, activePatientId]);
 
     const handleSave = async (patientId: string) => {
+        const patientDataFromState = departments.flatMap(d => d.doctors).flatMap(d => d.patients).find(p => p.id === patientId);
         const patientNotesForId = patientNotes[patientId];
-        if (!patientNotesForId) {
+
+        if (!patientDataFromState) return;
+        if (!patientNotesForId || Object.keys(patientNotesForId).length === 0) {
             toast({ variant: "destructive", title: "No Changes", description: "No changes to save."});
             return;
         }
 
         let finalPatientData: Partial<Patient> = { ...patientNotesForId };
+        
+        // This is the first save by the doctor
+        if (!patientDataFromState.doctorHasSaved) {
+            finalPatientData.doctorHasSaved = true;
+            
+            const hasPendingLab = !!finalPatientData.labTests?.plan;
+            const hasPendingRadiology = !!finalPatientData.radiology?.tests && finalPatientData.radiology.tests.length > 0;
+            const hasPendingMedicalAdmission = !!finalPatientData.medicalAdmission;
+            const hasPendingSurgicalAdmission = !!finalPatientData.surgicalAdmission;
+            
+            if (hasPendingLab) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED'};
+            if (hasPendingRadiology) finalPatientData.radiology = { ...finalPatientData.radiology, plan: {...finalPatientData.radiology.plan!, status: 'REQUESTED'}};
+            if (finalPatientData.medicalAdmission) finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED'};
+            if (finalPatientData.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED'};
+            
+            if (finalPatientData.pharmacy) {
+               finalPatientData.pharmacy = { ...finalPatientData.pharmacy, status: 'PENDING' };
+            } else {
+               finalPatientData.pharmacy = null;
+            }
 
-        const hasPendingLab = !!finalPatientData?.labTests?.plan;
-        const hasPendingRadiology = !!finalPatientData?.radiology?.tests && finalPatientData.radiology.tests.length > 0;
-        const hasPendingMedicalAdmission = !!finalPatientData?.medicalAdmission;
-        const hasPendingSurgicalAdmission = !!finalPatientData?.surgicalAdmission;
-        const needsPharmacy = !!finalPatientData?.pharmacy;
-        
-        let newStatus: 'COMPLETED' | 'PENDING' = 'PENDING';
-        
-        if (hasPendingLab) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED'};
-        if (hasPendingRadiology) finalPatientData.radiology = { ...finalPatientData.radiology, plan: {...finalPatientData.radiology.plan!, status: 'REQUESTED'}};
-        if (finalPatientData?.medicalAdmission) finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED'};
-        if (finalPatientData?.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED'};
-        
-        // If there are no pending tasks, mark as completed
-        if (!hasPendingLab && !hasPendingRadiology && !hasPendingMedicalAdmission && !hasPendingSurgicalAdmission) {
-            newStatus = 'COMPLETED';
-        }
-        
-        if (needsPharmacy) {
-           finalPatientData.pharmacy = { ...finalPatientData.pharmacy, status: 'PENDING' };
+            const hasPendingTasks = hasPendingLab || hasPendingRadiology || hasPendingMedicalAdmission || hasPendingSurgicalAdmission;
+            finalPatientData.status = hasPendingTasks ? 'PENDING' : 'COMPLETED';
+
         } else {
-           finalPatientData.pharmacy = null;
+            // This is a subsequent save (e.g., adding admission after review)
+            if (finalPatientData.medicalAdmission && !patientDataFromState.medicalAdmission) {
+                finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED' };
+            }
+             if (finalPatientData.surgicalAdmission && !patientDataFromState.surgicalAdmission) {
+                finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED' };
+            }
         }
-
-        finalPatientData.status = newStatus;
-        finalPatientData.doctorHasSaved = true;
-
+        
         const patientRef = doc(db, "patients", patientId);
         try {
             await updateDoc(patientRef, finalPatientData as any);
             toast({ title: 'Success', description: 'Patient record updated successfully.' });
             fetchData(); 
-            setPatientNotes(prev => ({...prev, [patientId]: {}}));
+            setPatientNotes(prev => {
+                const newNotes = {...prev};
+                delete newNotes[patientId];
+                return newNotes;
+            });
         } catch (error) {
             console.error("Failed to update patient record:", error);
             toast({ variant: 'destructive', title: 'Error', description: 'Failed to save patient record.' });
@@ -384,15 +400,14 @@ export default function DoctorPage() {
         }
     };
     
-    const areAllTestsCompleted = (patient: Patient): boolean => {
-        const isServicePending = (status: string | undefined | null) => 
-            status === 'REQUESTED' || status === 'PENDING';
-
+    const areAllServicesResolved = (patient: Patient): boolean => {
+        const isServicePending = (status: string | undefined | null) => status === 'REQUESTED' || status === 'PENDING';
+    
         const hasPendingLab = isServicePending(patient.labTests?.status);
         const hasPendingRadiology = isServicePending(patient.radiology?.plan?.status);
         const hasPendingMedicalAdmission = isServicePending(patient.medicalAdmission?.status);
         const hasPendingSurgicalAdmission = isServicePending(patient.surgicalAdmission?.status);
-
+    
         return !hasPendingLab && !hasPendingRadiology && !hasPendingMedicalAdmission && !hasPendingSurgicalAdmission;
     };
 
@@ -477,7 +492,7 @@ export default function DoctorPage() {
                             </div>
                         </div>
                         <div className="flex gap-2 flex-wrap justify-end">
-                             <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed: {totalCompleted}</Badge>
+                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed: {totalCompleted}</Badge>
                             <Badge variant="destructive" className="text-xs">Pending: {totalPending}</Badge>
                             {totalLabPending > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending: {totalLabPending}</Badge>}
                             {totalRadiologyPending > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending: {totalRadiologyPending}</Badge>}
@@ -494,6 +509,7 @@ export default function DoctorPage() {
         
         const isReviewing = patient.labTests?.status === 'COMPLETED' || patient.radiology?.plan?.status === 'COMPLETED';
         const isAdmissionEditable = isInitialConsultSaved && isReviewing;
+        const showSaveButton = !isInitialConsultSaved || isAdmissionEditable;
 
 
         return (
@@ -507,15 +523,15 @@ export default function DoctorPage() {
                                     <span>{patient.patientName} ({patient.umrno})</span>
                                 </div>
                                 <div className="flex items-center gap-2 flex-wrap justify-end">
-                                    {patient.status === 'COMPLETED' && <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed</Badge>}
-                                    {patient.status === 'PENDING' && !patient.doctorHasSaved && <Badge variant="destructive" className="text-xs">Pending</Badge>}
-                                    
-                                    {patient.labTests?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending</Badge>}
-                                    {patient.radiology?.plan?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending</Badge>}
-
-                                    {patient.labTests?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Completed</Badge>}
-                                    {patient.radiology?.plan?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Completed</Badge>}
-
+                                    {patient.status === 'COMPLETED' ? <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed</Badge>
+                                      : !patient.doctorHasSaved ? <Badge variant="destructive" className="text-xs">Pending</Badge>
+                                      : <>
+                                          {patient.labTests?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending</Badge>}
+                                          {patient.labTests?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Completed</Badge>}
+                                          {patient.radiology?.plan?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending</Badge>}
+                                          {patient.radiology?.plan?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Completed</Badge>}
+                                      </>
+                                    }
                                     <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'} className="text-xs">{patient.appointmentType}</Badge>
                                 </div>
                             </div>
@@ -773,13 +789,14 @@ export default function DoctorPage() {
                                 ))}
                                 
                                 <div className="flex justify-end gap-2">
-                                     {!isInitialConsultSaved && (
+                                     {showSaveButton && (
                                         <Button size="sm" onClick={() => handleSave(patient.id)}>
-                                            <CheckCircle2 className="mr-2 h-4 w-4" /> Save & Update Status
+                                            <CheckCircle2 className="mr-2 h-4 w-4" /> 
+                                            {isInitialConsultSaved ? 'Save Admission Plan' : 'Save & Update Status'}
                                         </Button>
                                     )}
 
-                                    {patient.status === 'PENDING' && isInitialConsultSaved && areAllTestsCompleted(patient) && (
+                                    {patient.status === 'PENDING' && isInitialConsultSaved && areAllServicesResolved(patient) && (
                                         <Button size="sm" onClick={() => handleMarkCompleted(patient.id)}>
                                             Mark as Completed
                                         </Button>
@@ -907,5 +924,3 @@ export default function DoctorPage() {
         </div>
     );
 }
-
-    
