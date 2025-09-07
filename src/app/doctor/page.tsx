@@ -359,13 +359,22 @@ export default function DoctorPage() {
       }
     };
     
-    const openCameraForPatient = async (patientId: string, slot: 0 | 1) => {
+    const openCameraForPatient = async (patientId: string) => {
+        const notes = patientNotes[patientId] || patient;
+        const currentImages = notes.prescriptionImages || [null, null];
+        const availableSlot = currentImages.findIndex(img => img === null) as 0 | 1 | -1;
+
+        if (availableSlot === -1) {
+             toast({ variant: 'destructive', title: 'No Slots', description: 'Both prescription photo slots are full.' });
+            return;
+        }
+
         clearPhoto();
         const stream = await getCameraPermission();
         if (stream) {
             setHasCameraPermission(true);
             setActivePatientId(patientId);
-            setActivePhotoSlot(slot);
+            setActivePhotoSlot(availableSlot);
             setIsCameraDialogOpen(true);
         } else {
             setHasCameraPermission(false);
@@ -378,13 +387,22 @@ export default function DoctorPage() {
     };
     
 
-    const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, patientId: string, slot: 0 | 1) => {
+    const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, patientId: string) => {
         const file = e.target.files?.[0];
         if (file) {
+            const notes = patientNotes[patientId] || patient;
+            const currentImages = notes.prescriptionImages || [null, null];
+            const availableSlot = currentImages.findIndex(img => img === null) as 0 | 1 | -1;
+
+            if (availableSlot === -1) {
+                toast({ variant: 'destructive', title: 'No Slots', description: 'Both prescription photo slots are full.' });
+                return;
+            }
+
             const reader = new FileReader();
             reader.onload = (event) => {
                 const dataUrl = event.target?.result as string;
-                handlePhotoChange(patientId, slot, dataUrl);
+                handlePhotoChange(patientId, availableSlot, dataUrl);
             };
             reader.readAsDataURL(file);
         }
@@ -412,7 +430,7 @@ export default function DoctorPage() {
                             <CardDescription className="text-xs">{currentDate}</CardDescription>
                         </div>
                     </div>
-                    <div className="flex gap-2 pt-2 flex-wrap">
+                    <div className="flex gap-2 flex-wrap justify-end">
                         <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">
                            Completed: {departments.reduce((acc, d) => acc + d.completedCount, 0)}
                         </Badge>
@@ -441,13 +459,13 @@ export default function DoctorPage() {
             <Card key={patient.id} className="mb-4 shadow-sm" >
                 <Accordion type="single" collapsible onValueChange={(value) => { if (value) initializeNotes(patient); }}>
                     <AccordionItem value={patient.id} className="border-b-0">
-                        <AccordionTrigger className="p-3 hover:no-underline text-sm font-medium">
+                        <AccordionTrigger className="p-2 hover:no-underline text-sm font-medium">
                             <div className="flex items-center justify-between w-full">
                                 <div className="flex items-center gap-2">
                                     <User className="h-4 w-4 text-muted-foreground"/>
                                     <span>{patient.patientName} ({patient.umrno})</span>
                                 </div>
-                                <div className="flex flex-col items-end gap-1">
+                                <div className="flex items-center gap-2">
                                     {patient.status === 'COMPLETED' && <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed</Badge>}
                                     {patient.status === 'PENDING' && patient.reviewPending && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Review Pending</Badge>}
                                     {patient.status === 'PENDING' && !patient.reviewPending && <Badge variant="destructive" className="text-xs">Pending</Badge>}
@@ -479,34 +497,34 @@ export default function DoctorPage() {
                                 {/* Prescription */}
                                 <div className="space-y-3">
                                     <Label className="font-semibold flex items-center gap-2"><Camera className="h-4 w-4" /> Prescription Upload</Label>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="flex gap-4">
                                         {[0, 1].map(slot => (
-                                            <div key={slot} className="space-y-2">
-                                                <p className="text-sm font-medium">Photo {slot + 1}</p>
-                                                    {(notes.prescriptionImages?.[slot] || patient.prescriptionImages?.[slot]) ? (
-                                                    <div className="relative w-32 h-32 border rounded-md group">
-                                                        <Image src={(notes.prescriptionImages?.[slot] || patient.prescriptionImages?.[slot]) as string} alt={`Prescription Preview ${slot+1}`} layout="fill" objectFit="contain" />
+                                            <div key={slot} className="w-32 h-32 border rounded-md relative group bg-background flex items-center justify-center">
+                                                {(notes.prescriptionImages?.[slot] || patient.prescriptionImages?.[slot]) ? (
+                                                    <>
+                                                        <Image src={(notes.prescriptionImages?.[slot] || patient.prescriptionImages?.[slot]) as string} alt={`Prescription Preview ${slot+1}`} layout="fill" objectFit="contain" className="rounded-md" />
                                                         <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-2 transition-opacity">
-                                                                <Dialog>
-                                                                    <DialogTrigger asChild>
-                                                                        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setPreviewImage((notes.prescriptionImages?.[slot] || patient.prescriptionImages?.[slot]) ?? null)}> <Eye className="h-4 w-4" /> </Button>
-                                                                    </DialogTrigger>
-                                                                </Dialog>
-                                                                <Button variant="destructive" size="icon" className="h-8 w-8" disabled={isDisabled} onClick={() => handlePhotoChange(patient.id, slot as 0 | 1, null)}>X</Button>
+                                                            <Dialog>
+                                                                <DialogTrigger asChild>
+                                                                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setPreviewImage((notes.prescriptionImages?.[slot] || patient.prescriptionImages?.[slot]) ?? null)}> <Eye className="h-4 w-4" /> </Button>
+                                                                </DialogTrigger>
+                                                            </Dialog>
+                                                            <Button variant="destructive" size="icon" className="h-8 w-8" disabled={isDisabled} onClick={() => handlePhotoChange(patient.id, slot as 0 | 1, null)}>X</Button>
                                                         </div>
-                                                    </div>
-                                                    ) : (
-                                                    <div className="flex gap-2 items-center">
-                                                        <Button variant="outline" size="sm" onClick={() => openCameraForPatient(patient.id, slot as 0 | 1)} disabled={isDisabled}><Camera className="mr-2 h-4 w-4"/> Camera</Button>
-                                                        <Button asChild variant="outline" size="sm" disabled={isDisabled}>
-                                                            <Label htmlFor={`file-upload-${patient.id}-${slot}`}><Upload className="mr-2 h-4 w-4" /> File
-                                                            <input id={`file-upload-${patient.id}-${slot}`} type="file" accept="image/*" className="sr-only" onChange={(e) => handleFileSelect(e, patient.id, slot as 0 | 1)} />
-                                                            </Label>
-                                                        </Button>
-                                                    </div>
-                                                    )}
+                                                    </>
+                                                ) : (
+                                                    <span className="text-xs text-muted-foreground">Slot {slot + 1}</span>
+                                                )}
                                             </div>
                                         ))}
+                                    </div>
+                                    <div className="flex gap-2 items-center">
+                                        <Button variant="outline" size="sm" onClick={() => openCameraForPatient(patient.id)} disabled={isDisabled}><Camera className="mr-2 h-4 w-4"/> Camera</Button>
+                                        <Button asChild variant="outline" size="sm" disabled={isDisabled}>
+                                            <Label htmlFor={`file-upload-${patient.id}`}><Upload className="mr-2 h-4 w-4" /> File
+                                            <input id={`file-upload-${patient.id}`} type="file" accept="image/*" className="sr-only" onChange={(e) => handleFileSelect(e, patient.id)} />
+                                            </Label>
+                                        </Button>
                                     </div>
                                 </div>
 
@@ -524,44 +542,107 @@ export default function DoctorPage() {
                                 </div>
                                 
                                 {/* Lab Tests */}
-                                    <div className="space-y-3">
-                                        <Label className="font-semibold flex items-center gap-2"><FlaskConical className="h-4 w-4" /> Lab Tests</Label>
-                                        <div className="flex items-center gap-2">
-                                            <Checkbox 
-                                                    id={`${patient.id}-labTests`} 
-                                                    checked={!!notes.labTests?.plan}
-                                                    onCheckedChange={(checked) => handleNoteChange(patient.id, 'labTests', checked ? { status: null, plan: { status: 'IMMEDIATE', date: null } } : { status: null, plan: null })}
+                                <div className="space-y-3">
+                                    <div className="flex items-center gap-2">
+                                        <Checkbox 
+                                            id={`${patient.id}-labTests`} 
+                                            checked={!!notes.labTests?.plan}
+                                            onCheckedChange={(checked) => handleNoteChange(patient.id, 'labTests', checked ? { status: null, plan: { status: 'IMMEDIATE', date: null } } : { status: null, plan: null })}
+                                            disabled={isDisabled}
+                                        />
+                                        <Label htmlFor={`${patient.id}-labTests`} className="font-semibold flex items-center gap-2"><FlaskConical className="h-4 w-4" /> Lab Tests</Label>
+                                    </div>
+                                    {!!notes.labTests?.plan && (
+                                    <div className="pt-2 pl-6">
+                                        <RadioGroup
+                                            value={(notes.labTests?.plan as any)?.status || 'IMMEDIATE'}
+                                            onValueChange={(value) => handlePlanChange(patient.id, 'labTests', 'status', value as 'IMMEDIATE' | 'PLANNED')}
+                                            className="flex gap-4"
+                                            disabled={isDisabled}
+                                        >
+                                            <div className="flex items-center space-x-2">
+                                                <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-lab-immediate`} />
+                                                <Label htmlFor={`${patient.id}-lab-immediate`}>Immediate</Label>
+                                            </div>
+                                            <div className="flex items-center space-x-2">
+                                                <RadioGroupItem value="PLANNED" id={`${patient.id}-lab-planned`} />
+                                                <Label htmlFor={`${patient.id}-lab-planned`}>Planned</Label>
+                                            </div>
+                                        </RadioGroup>
+                                        {(notes.labTests?.plan as any)?.status === 'PLANNED' && (
+                                            <Popover>
+                                                <PopoverTrigger asChild>
+                                                    <Button
+                                                        variant={"outline"}
+                                                        className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.labTests as any)?.plan?.date && "text-muted-foreground")}
+                                                        disabled={isDisabled}
+                                                    >
+                                                        {(notes.labTests as any)?.plan?.date ? (
+                                                            format(safeFormatDate((notes.labTests as any)?.plan?.date)!, "PPP")
+                                                        ) : (
+                                                            <span>Pick a date</span>
+                                                        )}
+                                                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                                    </Button>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-auto p-0" align="start">
+                                                    <Calendar
+                                                        mode="single"
+                                                        selected={safeFormatDate((notes.labTests as any)?.plan?.date)}
+                                                        onSelect={(date) => handlePlanChange(patient.id, 'labTests', 'date', date)}
+                                                        disabled={(date) => date < new Date() || isDisabled}
+                                                        initialFocus
+                                                    />
+                                                </PopoverContent>
+                                            </Popover>
+                                        )}
+                                    </div>
+                                )}
+                                </div>
+
+                                {/* Radiology */}
+                                <div className="space-y-3">
+                                    <Label className="font-semibold flex items-center gap-2"><Atom className="h-4 w-4" /> Radiology</Label>
+                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                                        {RADIOLOGY_TESTS.map(test => (
+                                            <div key={test} className="flex items-center gap-2">
+                                                <Checkbox 
+                                                    id={`${patient.id}-radiology-${test}`} 
+                                                    checked={(notes.radiology?.tests || []).includes(test)}
+                                                    onCheckedChange={(checked) => handleRadiologyTestChange(patient.id, test, !!checked)}
                                                     disabled={isDisabled}
                                                 />
-                                                <Label htmlFor={`${patient.id}-labTests`} className="text-sm font-normal">Requires Lab Tests</Label>
-                                        </div>
-                                        {!!notes.labTests?.plan && (
+                                                <Label htmlFor={`${patient.id}-radiology-${test}`} className="text-sm font-normal">{test}</Label>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    {((notes.radiology?.tests || []).length > 0) && (
                                         <div className="pt-2 pl-4">
                                             <RadioGroup
-                                                value={(notes.labTests?.plan as any)?.status || 'IMMEDIATE'}
-                                                onValueChange={(value) => handlePlanChange(patient.id, 'labTests', 'status', value as 'IMMEDIATE' | 'PLANNED')}
+                                                value={(notes.radiology?.plan as any)?.status || 'IMMEDIATE'}
+                                                onValueChange={(value) => handlePlanChange(patient.id, 'radiology', 'status', value as 'IMMEDIATE' | 'PLANNED')}
                                                 className="flex gap-4"
                                                 disabled={isDisabled}
                                             >
                                                 <div className="flex items-center space-x-2">
-                                                    <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-lab-immediate`} />
-                                                    <Label htmlFor={`${patient.id}-lab-immediate`}>Immediate</Label>
+                                                    <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-radiology-immediate`} />
+                                                    <Label htmlFor={`${patient.id}-radiology-immediate`}>Immediate</Label>
                                                 </div>
                                                 <div className="flex items-center space-x-2">
-                                                    <RadioGroupItem value="PLANNED" id={`${patient.id}-lab-planned`} />
-                                                    <Label htmlFor={`${patient.id}-lab-planned`}>Planned</Label>
+                                                    <RadioGroupItem value="PLANNED" id={`${patient.id}-radiology-planned`} />
+                                                    <Label htmlFor={`${patient.id}-radiology-planned`}>Planned</Label>
                                                 </div>
                                             </RadioGroup>
-                                            {(notes.labTests?.plan as any)?.status === 'PLANNED' && (
+                                            {(notes.radiology?.plan as any)?.status === 'PLANNED' && (
                                                 <Popover>
                                                     <PopoverTrigger asChild>
                                                         <Button
                                                             variant={"outline"}
-                                                            className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.labTests as any)?.plan?.date && "text-muted-foreground")}
+                                                            className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.radiology as any)?.plan?.date && "text-muted-foreground")}
                                                             disabled={isDisabled}
                                                         >
-                                                            {(notes.labTests as any)?.plan?.date ? (
-                                                                format(safeFormatDate((notes.labTests as any)?.plan?.date)!, "PPP")
+                                                            {(notes.radiology as any)?.plan?.date ? (
+                                                                format(safeFormatDate((notes.radiology as any)?.plan?.date)!, "PPP")
                                                             ) : (
                                                                 <span>Pick a date</span>
                                                             )}
@@ -571,8 +652,8 @@ export default function DoctorPage() {
                                                     <PopoverContent className="w-auto p-0" align="start">
                                                         <Calendar
                                                             mode="single"
-                                                            selected={safeFormatDate((notes.labTests as any)?.plan?.date)}
-                                                            onSelect={(date) => handlePlanChange(patient.id, 'labTests', 'date', date)}
+                                                            selected={safeFormatDate((notes.radiology as any)?.plan?.date)}
+                                                            onSelect={(date) => handlePlanChange(patient.id, 'radiology', 'date', date)}
                                                             disabled={(date) => date < new Date() || isDisabled}
                                                             initialFocus
                                                         />
@@ -583,88 +664,23 @@ export default function DoctorPage() {
                                     )}
                                 </div>
 
-                                    {/* Radiology */}
-                                    <div className="space-y-3">
-                                            <Label className="font-semibold flex items-center gap-2"><Atom className="h-4 w-4" /> Radiology</Label>
-                                            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                                                {RADIOLOGY_TESTS.map(test => (
-                                                    <div key={test} className="flex items-center gap-2">
-                                                        <Checkbox 
-                                                            id={`${patient.id}-radiology-${test}`} 
-                                                            checked={(notes.radiology?.tests || []).includes(test)}
-                                                            onCheckedChange={(checked) => handleRadiologyTestChange(patient.id, test, !!checked)}
-                                                            disabled={isDisabled}
-                                                        />
-                                                        <Label htmlFor={`${patient.id}-radiology-${test}`} className="text-sm font-normal">{test}</Label>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                            {((notes.radiology?.tests || []).length > 0) && (
-                                                <div className="pt-2 pl-4">
-                                                    <RadioGroup
-                                                        value={(notes.radiology?.plan as any)?.status || 'IMMEDIATE'}
-                                                        onValueChange={(value) => handlePlanChange(patient.id, 'radiology', 'status', value as 'IMMEDIATE' | 'PLANNED')}
-                                                        className="flex gap-4"
-                                                        disabled={isDisabled}
-                                                    >
-                                                        <div className="flex items-center space-x-2">
-                                                            <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-radiology-immediate`} />
-                                                            <Label htmlFor={`${patient.id}-radiology-immediate`}>Immediate</Label>
-                                                        </div>
-                                                        <div className="flex items-center space-x-2">
-                                                            <RadioGroupItem value="PLANNED" id={`${patient.id}-radiology-planned`} />
-                                                            <Label htmlFor={`${patient.id}-radiology-planned`}>Planned</Label>
-                                                        </div>
-                                                    </RadioGroup>
-                                                    {(notes.radiology?.plan as any)?.status === 'PLANNED' && (
-                                                        <Popover>
-                                                            <PopoverTrigger asChild>
-                                                                <Button
-                                                                    variant={"outline"}
-                                                                    className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.radiology as any)?.plan?.date && "text-muted-foreground")}
-                                                                    disabled={isDisabled}
-                                                                >
-                                                                    {(notes.radiology as any)?.plan?.date ? (
-                                                                        format(safeFormatDate((notes.radiology as any)?.plan?.date)!, "PPP")
-                                                                    ) : (
-                                                                        <span>Pick a date</span>
-                                                                    )}
-                                                                    <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                                                </Button>
-                                                            </PopoverTrigger>
-                                                            <PopoverContent className="w-auto p-0" align="start">
-                                                                <Calendar
-                                                                    mode="single"
-                                                                    selected={safeFormatDate((notes.radiology as any)?.plan?.date)}
-                                                                    onSelect={(date) => handlePlanChange(patient.id, 'radiology', 'date', date)}
-                                                                    disabled={(date) => date < new Date() || isDisabled}
-                                                                    initialFocus
-                                                                />
-                                                            </PopoverContent>
-                                                        </Popover>
-                                                    )}
-                                                </div>
-                                            )}
-                                    </div>
-
 
                                 {[
                                     { id: 'medicalAdmission', title: 'Medical Admission', icon: Hospital, field: 'medicalAdmission' as const },
                                     { id: 'surgicalAdmission', title: 'Surgical Admission', icon: Scissors, field: 'surgicalAdmission' as const },
                                 ].map(plan => (
                                     <div key={plan.id} className="space-y-3">
-                                        <Label className="font-semibold flex items-center gap-2"><plan.icon className="h-4 w-4" /> {plan.title}</Label>
-                                            <div className="flex items-center gap-2">
-                                                <Checkbox 
-                                                id={`${patient.id}-${plan.field}`} 
-                                                checked={!!notes?.[plan.field]}
-                                                onCheckedChange={(checked) => handleNoteChange(patient.id, plan.field, checked ? { status: 'IMMEDIATE', date: null} : null)}
-                                                disabled={isDisabled}
+                                        <div className="flex items-center gap-2">
+                                            <Checkbox 
+                                            id={`${patient.id}-${plan.field}`} 
+                                            checked={!!notes?.[plan.field]}
+                                            onCheckedChange={(checked) => handleNoteChange(patient.id, plan.field, checked ? { status: 'IMMEDIATE', date: null} : null)}
+                                            disabled={isDisabled}
                                             />
-                                            <Label htmlFor={`${patient.id}-${plan.field}`} className="text-sm font-normal">Requires {plan.title}</Label>
-                                            </div>
+                                            <Label htmlFor={`${patient.id}-${plan.field}`} className="font-semibold flex items-center gap-2"><plan.icon className="h-4 w-4" /> {plan.title}</Label>
+                                        </div>
                                         {!!notes?.[plan.field] && (
-                                        <div className="pl-4">
+                                        <div className="pl-6">
                                         <RadioGroup
                                             value={(notes?.[plan.field] as any)?.status || 'IMMEDIATE'}
                                             onValueChange={(value) => handlePlanChange(patient.id, plan.field, 'status', value as 'IMMEDIATE' | 'PLANNED')}
@@ -712,13 +728,11 @@ export default function DoctorPage() {
                                     </div>
                                 ))}
                                 
-                                { (patient.status !== 'COMPLETED' || !patient.reviewPending) &&
                                 <div className="flex justify-end">
                                     <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isDisabled}>
                                         <CheckCircle2 className="mr-2 h-4 w-4" /> Save & Update Status
                                     </Button>
                                 </div>
-                                }
                             </div>
                             )}
                         </AccordionContent>
@@ -832,3 +846,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
