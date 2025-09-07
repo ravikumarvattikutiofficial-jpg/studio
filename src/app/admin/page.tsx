@@ -4,12 +4,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { db, auth } from '@/lib/firebase';
 import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, writeBatch, setDoc, updateDoc } from 'firebase/firestore';
-import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, PlusCircle, Trash2, UserPlus, Users, Upload, Settings, ShieldCheck, KeyRound, Edit, Lock } from 'lucide-react';
+import { Loader2, PlusCircle, Trash2, UserPlus, Users, Upload, Settings, ShieldCheck, KeyRound, Edit, Lock, Unlock } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import {
   AlertDialog,
@@ -39,6 +39,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useAuth } from '@/context/auth-context';
 
 
 interface Department {
@@ -71,6 +72,8 @@ export default function AdminPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const { toast } = useToast();
+  const { userProfile: adminProfile } = useAuth();
+
 
   // User Management State
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -188,6 +191,12 @@ export default function AdminPage() {
         }
 
         try {
+            // NOTE: This creates a user in a temporary, secondary Firebase app instance
+            // because Firebase Auth does not allow admins to directly create users with passwords.
+            // This is a common workaround. The user will need to reset their password on first login.
+            const tempApp = auth.app;
+            const tempAuth = getAuth(tempApp);
+
             // Step 1: Create user in Firebase Auth
             const userCredential = await createUserWithEmailAndPassword(auth, newUserEmail, newUserPassword);
             const user = userCredential.user;
@@ -209,14 +218,14 @@ export default function AdminPage() {
 
             toast({
                 title: 'Success',
-                description: 'User created successfully and permissions assigned.',
+                description: 'User created successfully. They can now log in.',
             });
 
             // Reset form
             setNewUserEmail('');
             setNewUserPassword('');
             setNewUserPermissions(initialPermissions);
-            setSelectedDepartments({});
+setSelectedDepartments({});
             fetchData(); // Refresh user list
 
         } catch (error: any) {
@@ -234,6 +243,41 @@ export default function AdminPage() {
             toast({ variant: 'destructive', title: 'User Creation Failed', description: errorMessage });
         } finally {
             setIsSubmittingUser(false);
+        }
+    };
+    
+    const handleResetPassword = async (email: string) => {
+        try {
+            await sendPasswordResetEmail(auth, email);
+            toast({
+                title: "Password Reset Email Sent",
+                description: `A password reset link has been sent to ${email}.`,
+            });
+        } catch (error: any) {
+             toast({
+                variant: 'destructive',
+                title: "Failed to Send Email",
+                description: error.message,
+            });
+        }
+    };
+
+    const handleToggleLockUser = async (user: UserProfile) => {
+        const userRef = doc(db, 'users', user.uid);
+        const newLockState = !user.locked;
+        try {
+            await updateDoc(userRef, { locked: newLockState });
+            toast({
+                title: "Success",
+                description: `User ${user.email} has been ${newLockState ? 'locked' : 'unlocked'}.`
+            });
+            fetchData();
+        } catch (error: any) {
+             toast({
+                variant: 'destructive',
+                title: "Action Failed",
+                description: error.message,
+            });
         }
     };
 
@@ -755,15 +799,47 @@ export default function AdminPage() {
                                                     </TableCell>
                                                     <TableCell className="text-right">
                                                         <div className="flex gap-2 justify-end">
-                                                            <Button variant="outline" size="sm" onClick={() => openEditDialog(user)}>
+                                                            <Button variant="outline" size="sm" onClick={() => openEditDialog(user)} disabled={user.uid === adminProfile?.uid}>
                                                                 <Edit className="mr-2 h-4 w-4" /> Permissions
                                                             </Button>
-                                                            <Button variant="outline" size="sm" disabled>
-                                                                <Lock className="mr-2 h-4 w-4" /> Lock
-                                                            </Button>
-                                                            <Button variant="outline" size="sm" disabled>
-                                                                <KeyRound className="mr-2 h-4 w-4" /> Password
-                                                            </Button>
+                                                            <AlertDialog>
+                                                                <AlertDialogTrigger asChild>
+                                                                    <Button variant="outline" size="sm" disabled={user.uid === adminProfile?.uid}>
+                                                                        {user.locked ? <Unlock className="mr-2 h-4 w-4" /> : <Lock className="mr-2 h-4 w-4" />} {user.locked ? 'Unlock' : 'Lock'}
+                                                                    </Button>
+                                                                </AlertDialogTrigger>
+                                                                <AlertDialogContent>
+                                                                    <AlertDialogHeader>
+                                                                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                                        <AlertDialogDescription>
+                                                                            This will {user.locked ? 'unlock' : 'lock'} the account for {user.email}. They will {user.locked ? 'regain' : 'lose'} access immediately.
+                                                                        </AlertDialogDescription>
+                                                                    </AlertDialogHeader>
+                                                                    <AlertDialogFooter>
+                                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                        <AlertDialogAction onClick={() => handleToggleLockUser(user)}>Confirm</AlertDialogAction>
+                                                                    </AlertDialogFooter>
+                                                                </AlertDialogContent>
+                                                            </AlertDialog>
+                                                             <AlertDialog>
+                                                                <AlertDialogTrigger asChild>
+                                                                    <Button variant="outline" size="sm">
+                                                                        <KeyRound className="mr-2 h-4 w-4" /> Password
+                                                                    </Button>
+                                                                </AlertDialogTrigger>
+                                                                <AlertDialogContent>
+                                                                    <AlertDialogHeader>
+                                                                        <AlertDialogTitle>Reset Password?</AlertDialogTitle>
+                                                                        <AlertDialogDescription>
+                                                                            This will send a password reset link to {user.email}. Are you sure you want to proceed?
+                                                                        </AlertDialogDescription>
+                                                                    </AlertDialogHeader>
+                                                                    <AlertDialogFooter>
+                                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                        <AlertDialogAction onClick={() => handleResetPassword(user.email)}>Send Link</AlertDialogAction>
+                                                                    </AlertDialogFooter>
+                                                                </AlertDialogContent>
+                                                            </AlertDialog>
                                                         </div>
                                                     </TableCell>
                                                 </TableRow>

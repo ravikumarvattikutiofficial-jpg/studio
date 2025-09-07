@@ -19,28 +19,49 @@ import {
 } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
+import { useAuth } from '@/context/auth-context';
+import { AppPage, AppPermissions } from '@/lib/types';
 
-const menuItems = [
-  { href: '/front-office', label: 'Front Office', icon: LayoutDashboard },
-  { href: '/doctor', label: 'Doctor View', icon: Stethoscope },
-  { href: '/lab', label: 'Lab', icon: FlaskConical },
-  { href: '/radiology', label: 'Radiology', icon: Atom },
-  { href: '/pharmacy', label: 'Pharmacy', icon: Pill },
-  { href: '/admission-desk', label: 'Admission Desk', icon: ClipboardCheck },
-  { href: '/admin', label: 'Admin', icon: ShieldCheck },
+
+const allMenuItems: { href: string; label: string; icon: React.ElementType, page: AppPage }[] = [
+  { href: '/front-office', label: 'Front Office', icon: LayoutDashboard, page: 'front-office' },
+  { href: '/doctor', label: 'Doctor View', icon: Stethoscope, page: 'doctor' },
+  { href: '/lab', label: 'Lab', icon: FlaskConical, page: 'lab' },
+  { href: '/radiology', label: 'Radiology', icon: Atom, page: 'radiology' },
+  { href: '/pharmacy', label: 'Pharmacy', icon: Pill, page: 'pharmacy' },
+  { href: '/admission-desk', label: 'Admission Desk', icon: ClipboardCheck, page: 'admission-desk' },
+  { href: '/admin', label: 'Admin', icon: ShieldCheck, page: 'admin' },
 ];
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { user, userProfile, logout, loading } = useAuth();
   const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
     setIsClient(true);
   }, []);
 
+  const visibleMenuItems = allMenuItems.filter(item => {
+    if (!userProfile?.permissions) return false;
+    // Admin sees all pages
+    if (userProfile.permissions.admin?.read) return true;
+    return userProfile.permissions[item.page]?.read;
+  });
+
+  const currentPageLabel = allMenuItems.find(item => pathname.startsWith(item.href))?.label || 'Dashboard';
+  
+  if (loading) {
+    return null; // Or a loading spinner, but AuthProvider already has one
+  }
+  
+  // Don't render the layout on public pages
+  if (!user || !userProfile) {
+    return <>{children}</>;
+  }
+
+  // Prevents hydration mismatch
   if (!isClient) {
-    // On the server or during the initial client render, render only children
-    // to prevent a hydration mismatch. The full layout will be rendered client-side.
     return <>{children}</>;
   }
 
@@ -60,7 +81,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </SidebarHeader>
         <SidebarContent>
           <SidebarMenu>
-            {menuItems.map((item) => (
+            {visibleMenuItems.map((item) => (
               <SidebarMenuItem key={item.href}>
                 <Link href={item.href}>
                   <SidebarMenuButton
@@ -78,11 +99,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-3 p-2 rounded-lg bg-sidebar-accent">
                 <Avatar>
                     <AvatarImage src="https://picsum.photos/100" alt="User avatar" data-ai-hint="profile avatar" />
-                    <AvatarFallback>U</AvatarFallback>
+                    <AvatarFallback>{userProfile.email?.[0].toUpperCase()}</AvatarFallback>
                 </Avatar>
-                <div className="flex flex-col">
-                    <span className="text-sm font-semibold text-sidebar-primary-foreground">Admin User</span>
-                    <span className="text-xs text-sidebar-muted-foreground">admin@renova.com</span>
+                <div className="flex flex-col truncate">
+                    <span className="text-sm font-semibold text-sidebar-primary-foreground truncate">{userProfile.email}</span>
+                    <span className="text-xs text-sidebar-muted-foreground">Online</span>
                 </div>
             </div>
         </SidebarFooter>
@@ -91,9 +112,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <header className="flex items-center justify-between p-4 border-b bg-primary text-primary-foreground">
           <SidebarTrigger className="text-primary-foreground hover:text-primary-foreground hover:bg-primary/90" />
           <h2 className="text-lg font-semibold">
-            {menuItems.find(item => pathname.startsWith(item.href))?.label || 'Dashboard'}
+            {currentPageLabel}
           </h2>
-          <Button variant="outline" size="sm" className="bg-primary-foreground text-primary hover:bg-primary-foreground/90">
+          <Button variant="outline" size="sm" className="bg-primary-foreground text-primary hover:bg-primary-foreground/90" onClick={logout}>
             <Lock className="w-4 h-4 mr-2" />
             Logout
           </Button>
