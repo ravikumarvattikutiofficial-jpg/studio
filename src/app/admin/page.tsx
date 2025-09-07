@@ -191,12 +191,6 @@ export default function AdminPage() {
         }
 
         try {
-            // NOTE: This creates a user in a temporary, secondary Firebase app instance
-            // because Firebase Auth does not allow admins to directly create users with passwords.
-            // This is a common workaround. The user will need to reset their password on first login.
-            const tempApp = auth.app;
-            const tempAuth = getAuth(tempApp);
-
             // Step 1: Create user in Firebase Auth
             const userCredential = await createUserWithEmailAndPassword(auth, newUserEmail, newUserPassword);
             const user = userCredential.user;
@@ -218,14 +212,14 @@ export default function AdminPage() {
 
             toast({
                 title: 'Success',
-                description: 'User created successfully. They can now log in.',
+                description: 'User created successfully. They will need to reset their password to log in.',
             });
 
             // Reset form
             setNewUserEmail('');
             setNewUserPassword('');
             setNewUserPermissions(initialPermissions);
-setSelectedDepartments({});
+            setSelectedDepartments({});
             fetchData(); // Refresh user list
 
         } catch (error: any) {
@@ -699,7 +693,7 @@ setSelectedDepartments({});
                            <CardContent className="space-y-4">
                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <Input placeholder="User Email" type="email" value={newUserEmail} onChange={(e) => setNewUserEmail(e.target.value)} />
-                                    <Input placeholder="Password (min. 6 characters)" type="password" value={newUserPassword} onChange={(e) => setNewUserPassword(e.target.value)} />
+                                    <Input placeholder="Initial Password (min. 6 characters)" type="password" value={newUserPassword} onChange={(e) => setNewUserPassword(e.target.value)} />
                                </div>
                                <div>
                                    <Label className="font-semibold text-sm">Page Permissions</Label>
@@ -930,3 +924,5 @@ setSelectedDepartments({});
     </div>
   );
 }
+
+    
