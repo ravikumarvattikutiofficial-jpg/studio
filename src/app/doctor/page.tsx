@@ -23,6 +23,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
+import { useAuth } from '@/context/auth-context';
 
 
 interface Doctor {
@@ -70,6 +71,7 @@ export default function DoctorPage() {
     const [activePatientId, setActivePatientId] = useState<string | null>(null);
     const [previewImage, setPreviewImage] = useState<string | null>(null);
     const [hasCameraPermission, setHasCameraPermission] = useState(false);
+    const { userProfile } = useAuth();
     
     const { toast } = useToast();
     const { videoRef, takePhoto, photo, clearPhoto, stopStream, getCameraPermission } = useCamera();
@@ -79,6 +81,7 @@ export default function DoctorPage() {
     }, []);
 
     const fetchData = useCallback(async () => {
+        if (!userProfile) return;
         setIsLoading(true);
         try {
             const todayStart = Timestamp.fromDate(startOfDay(new Date()));
@@ -110,7 +113,7 @@ export default function DoctorPage() {
                 patientsByDoctor[doctorName].push(p);
             });
             
-             let depts = deptSnapshot.docs.map(deptDoc => {
+             let deptsFromDb = deptSnapshot.docs.map(deptDoc => {
                 const deptName = deptDoc.data().name.toUpperCase();
                 
                 const doctorsInDept = allDoctors
@@ -178,8 +181,18 @@ export default function DoctorPage() {
                     radiologyPendingCount: deptCounts.radiologyPending,
                 };
             }).filter(d => d.doctors.flatMap(doc => doc.patients).length > 0);
+            
+            // PERMISSION CHECK
+            const isAdmin = userProfile?.permissions?.admin?.read === true;
+            let visibleDepts = deptsFromDb;
 
-            depts = depts.sort((a, b) => {
+            if (!isAdmin) {
+                const allowedDepts = userProfile?.departmentAccess?.map(d => d.toUpperCase()) || [];
+                visibleDepts = deptsFromDb.filter(d => allowedDepts.includes(d.name.toUpperCase()));
+            }
+
+
+            visibleDepts = visibleDepts.sort((a, b) => {
                 const aHasPending = a.pendingCount > 0 || a.labPendingCount > 0 || a.radiologyPendingCount > 0;
                 const bHasPending = b.pendingCount > 0 || b.labPendingCount > 0 || b.radiologyPendingCount > 0;
 
@@ -189,14 +202,14 @@ export default function DoctorPage() {
             });
 
 
-            setDepartments(depts);
+            setDepartments(visibleDepts);
         } catch (error) {
             console.error("Failed to load data:", error);
             toast({ variant: 'destructive', title: 'Error', description: 'Failed to load rota. Check connection and Firestore rules.' });
         } finally {
             setIsLoading(false);
         }
-    }, [toast]);
+    }, [toast, userProfile]);
 
 
     useEffect(() => {
@@ -947,7 +960,7 @@ export default function DoctorPage() {
                 {renderHeader()}
                 
                 <div className="flex-grow overflow-y-auto p-1 sm:p-2">
-                    <Accordion type="single" collapsible className="w-full space-y-2">
+                    <Accordion type="single" collapsible className="w-full space-y-2" defaultValue={departments[0]?.id}>
                         {departments.map(dept => (
                             <Card key={dept.id} className="shadow-sm">
                                 <AccordionItem value={dept.id} className="border-b-0">

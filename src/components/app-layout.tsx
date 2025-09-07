@@ -20,7 +20,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useAuth } from '@/context/auth-context';
-import { AppPage, AppPermissions } from '@/lib/types';
+import { AppPage } from '@/lib/types';
 
 
 const allMenuItems: { href: string; label: string; icon: React.ElementType, page: AppPage }[] = [
