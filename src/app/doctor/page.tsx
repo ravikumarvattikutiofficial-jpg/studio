@@ -94,7 +94,7 @@ export default function DoctorPage() {
             const [deptSnapshot, doctorSnapshot, patientSnapshot] = await Promise.all([
                 getDocs(deptQuery),
                 getDocs(doctorQuery),
-                getDocs(patientQuery)
+                getDocs(patientSnapshot)
             ]);
             
             const allPatients = patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
@@ -109,7 +109,7 @@ export default function DoctorPage() {
                 patientsByDoctor[doctorName].push(p);
             });
             
-             const depts = deptSnapshot.docs.map(deptDoc => {
+             let depts = deptSnapshot.docs.map(deptDoc => {
                 const deptName = deptDoc.data().name.toUpperCase();
                 
                 const doctorsInDept = allDoctors
@@ -177,6 +177,15 @@ export default function DoctorPage() {
                     radiologyPendingCount: deptCounts.radiologyPending,
                 };
             }).filter(d => d.doctors.flatMap(doc => doc.patients).length > 0);
+
+            depts = depts.sort((a, b) => {
+                const aHasPending = a.pendingCount > 0 || a.labPendingCount > 0 || a.radiologyPendingCount > 0;
+                const bHasPending = b.pendingCount > 0 || b.labPendingCount > 0 || b.radiologyPendingCount > 0;
+
+                if (aHasPending && !bHasPending) return -1;
+                if (!aHasPending && bHasPending) return 1;
+                return a.name.localeCompare(b.name);
+            });
 
 
             setDepartments(depts);
@@ -1019,5 +1028,3 @@ export default function DoctorPage() {
         </div>
     );
 }
-
-    
