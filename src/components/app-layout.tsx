@@ -54,7 +54,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <h1 className="text-xl font-bold tracking-tight text-primary font-headline">
                 Renova Century
               </h1>
-              <p className="text-xs text-muted-foreground font-semibold">Patient Tracker</p>
+              <p className="text-xs text-accent font-semibold">Patient Tracker</p>
             </div>
           </div>
         </SidebarHeader>
