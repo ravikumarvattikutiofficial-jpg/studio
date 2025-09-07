@@ -127,18 +127,17 @@ export default function DoctorPage() {
                         doctorPatients.forEach(p => {
                            if (p.status === 'COMPLETED') {
                                 counts.completed++;
+                           } else { // Only count pending types if overall status is not completed
+                               if (!p.doctorHasSaved) {
+                                    counts.pending++;
+                               }
+                               if (p.labTests?.status === 'REQUESTED') {
+                                    counts.labPending++;
+                                }
+                                if (p.radiology?.plan?.status === 'REQUESTED') {
+                                    counts.radiologyPending++;
+                                }
                            }
-                           
-                           if (!p.doctorHasSaved) {
-                                counts.pending++;
-                           }
-
-                            if (p.labTests?.status === 'REQUESTED') {
-                                counts.labPending++;
-                            }
-                            if (p.radiology?.plan?.status === 'REQUESTED') {
-                                counts.radiologyPending++;
-                            }
                         });
 
                         return {
@@ -228,7 +227,6 @@ export default function DoctorPage() {
         setPatientNotes(prev => {
             const currentNotes = prev[patientId] || {};
             const otherAdmissionType = admissionType === 'medicalAdmission' ? 'surgicalAdmission' : 'medicalAdmission';
-
             const isChecked = !!currentNotes[admissionType];
 
             return {
@@ -351,6 +349,7 @@ export default function DoctorPage() {
         const patientNotesForId = patientNotes[patientId];
 
         if (!patientDataFromState) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Patient data not found.' });
             setIsSaving(prev => ({...prev, [patientId]: false}));
             return;
         }
@@ -370,12 +369,9 @@ export default function DoctorPage() {
             
             finalPatientData.status = 'PENDING';
         } else {
-             // This is a subsequent save (review)
-            const wasLabRequested = !!patientDataFromState.labTests?.status;
-            const wasRadiologyRequested = !!patientDataFromState.radiology?.plan?.status;
-            const isLabReportCompleted = wasLabRequested && patientDataFromState.labTests?.status === 'COMPLETED';
-            const isRadiologyReportCompleted = wasRadiologyRequested && patientDataFromState.radiology?.plan?.status === 'COMPLETED';
-
+            // This is a subsequent save (review)
+            const combinedPatientData = { ...patientDataFromState, ...finalPatientData };
+            
             // Handle new admission requests during review
             if (finalPatientData.medicalAdmission && !patientDataFromState.medicalAdmission) {
                 finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED' };
@@ -383,19 +379,21 @@ export default function DoctorPage() {
              if (finalPatientData.surgicalAdmission && !patientDataFromState.surgicalAdmission) {
                 finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED' };
             }
+            
+            // Re-evaluate combined data for admission status after potential new request
+            const updatedCombinedData = { ...combinedPatientData, ...finalPatientData };
 
-            const existingAdmission = patientDataFromState.medicalAdmission || patientDataFromState.surgicalAdmission;
-            const newAdmission = finalPatientData.medicalAdmission || finalPatientData.surgicalAdmission;
+            const wasLabRequested = !!updatedCombinedData.labTests?.status;
+            const wasRadiologyRequested = !!updatedCombinedData.radiology?.plan?.status;
+            const isLabReportCompleted = wasLabRequested && updatedCombinedData.labTests?.status === 'COMPLETED';
+            const isRadiologyReportCompleted = wasRadiologyRequested && updatedCombinedData.radiology?.plan?.status === 'COMPLETED';
+            const hasPendingAdmission = (updatedCombinedData.medicalAdmission && updatedCombinedData.medicalAdmission.status === 'REQUESTED') || 
+                                      (updatedCombinedData.surgicalAdmission && updatedCombinedData.surgicalAdmission.status === 'REQUESTED');
+            
+            const areAllReportsReady = (!wasLabRequested || isLabReportCompleted || updatedCombinedData.labTests?.status === 'CANCELLED') &&
+              (!wasRadiologyRequested || isRadiologyReportCompleted || updatedCombinedData.radiology?.plan?.status === 'CANCELLED');
 
-            const hasPendingAdmission = (newAdmission && newAdmission.status === 'REQUESTED') || 
-                                      (existingAdmission && ['REQUESTED', 'ADMITTED'].includes(existingAdmission.status as string));
-
-
-            if (
-              (!wasLabRequested || isLabReportCompleted || patientDataFromState.labTests?.status === 'CANCELLED') &&
-              (!wasRadiologyRequested || isRadiologyReportCompleted || patientDataFromState.radiology?.plan?.status === 'CANCELLED') &&
-              !hasPendingAdmission
-            ) {
+            if (areAllReportsReady && !hasPendingAdmission) {
                  finalPatientData.status = 'COMPLETED';
             } else {
                  finalPatientData.status = 'PENDING';
@@ -537,9 +535,7 @@ export default function DoctorPage() {
         
         const showInitialSaveButton = !isInitialConsultSaved;
         const showReviewButton = isReviewing;
-        const isReviewButtonDisabled = isCurrentlySaving || 
-                                       (wasLabRequested && !isLabReportCompleted && patient.labTests?.status !== 'CANCELLED') || 
-                                       (wasRadiologyRequested && !isRadiologyReportCompleted && patient.radiology?.plan?.status !== 'CANCELLED');
+        const isReviewButtonDisabled = isCurrentlySaving;
 
         return (
             <Card key={patient.id} className="mb-4 shadow-sm" >
