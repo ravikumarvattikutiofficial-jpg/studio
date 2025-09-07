@@ -33,8 +33,6 @@ interface Doctor {
     pendingCount: number;
     labPendingCount: number;
     radiologyPendingCount: number;
-    labReviewCount: number;
-    radiologyReviewCount: number;
 }
 
 interface Department {
@@ -45,8 +43,6 @@ interface Department {
     pendingCount: number;
     labPendingCount: number;
     radiologyPendingCount: number;
-    labReviewCount: number;
-    radiologyReviewCount: number;
 }
 
 
@@ -101,7 +97,7 @@ export default function DoctorPage() {
             ]);
             
             const allPatients = patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
-            const allDoctors = doctorSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Omit<Doctor, 'patients' | 'completedCount' | 'pendingCount' | 'labReviewCount' | 'radiologyReviewCount' | 'labPendingCount' | 'radiologyPendingCount'>));
+            const allDoctors = doctorSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Omit<Doctor, 'patients' | 'completedCount' | 'pendingCount' | 'labPendingCount' | 'radiologyPendingCount'>));
 
             const patientsByDoctor: Record<string, Patient[]> = {};
             allPatients.forEach(p => {
@@ -124,20 +120,16 @@ export default function DoctorPage() {
                         let pendingCount = 0;
                         let labPendingCount = 0;
                         let radiologyPendingCount = 0;
-                        let labReviewCount = 0;
-                        let radiologyReviewCount = 0;
 
                         doctorPatients.forEach(p => {
                             if (p.status === 'COMPLETED') {
                                 completedCount++;
-                            } else { // PENDING status
+                            } else { 
                                 if (!p.doctorHasSaved) {
                                     pendingCount++;
                                 } else {
                                     if (p.labTests?.status === 'REQUESTED') labPendingCount++;
                                     if (p.radiology?.plan?.status === 'REQUESTED') radiologyPendingCount++;
-                                    if (p.labTests?.status === 'COMPLETED') labReviewCount++;
-                                    if (p.radiology?.plan?.status === 'COMPLETED') radiologyReviewCount++;
                                 }
                             }
                         });
@@ -149,8 +141,6 @@ export default function DoctorPage() {
                             pendingCount,
                             labPendingCount,
                             radiologyPendingCount,
-                            labReviewCount,
-                            radiologyReviewCount
                         }
                     })
                     .filter(d => d.patients.length > 0);
@@ -159,16 +149,12 @@ export default function DoctorPage() {
                 let deptPendingCount = 0;
                 let deptLabPendingCount = 0;
                 let deptRadiologyPendingCount = 0;
-                let deptLabReviewCount = 0;
-                let deptRadiologyReviewCount = 0;
 
                 doctorsInDept.forEach(doc => {
                     deptCompletedCount += doc.completedCount;
                     deptPendingCount += doc.pendingCount;
                     deptLabPendingCount += doc.labPendingCount;
                     deptRadiologyPendingCount += doc.radiologyPendingCount;
-                    deptLabReviewCount += doc.labReviewCount;
-                    deptRadiologyReviewCount += doc.radiologyReviewCount;
                 });
 
                 return { 
@@ -179,8 +165,6 @@ export default function DoctorPage() {
                     pendingCount: deptPendingCount,
                     labPendingCount: deptLabPendingCount,
                     radiologyPendingCount: deptRadiologyPendingCount,
-                    labReviewCount: deptLabReviewCount,
-                    radiologyReviewCount: deptRadiologyReviewCount
                 };
             }).filter(d => d.doctors.flatMap(doc => doc.patients).length > 0);
 
@@ -353,14 +337,16 @@ export default function DoctorPage() {
         const hasPendingSurgicalAdmission = !!finalPatientData?.surgicalAdmission;
         const needsPharmacy = !!finalPatientData?.pharmacy;
         
-        let newStatus: 'COMPLETED' | 'PENDING' = 'COMPLETED';
+        let newStatus: 'COMPLETED' | 'PENDING' = 'PENDING';
         
-        if (hasPendingLab || hasPendingRadiology || hasPendingMedicalAdmission || hasPendingSurgicalAdmission) {
-            newStatus = 'PENDING';
-            if(hasPendingLab && finalPatientData.labTests) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED'};
-            if(hasPendingRadiology && finalPatientData.radiology) finalPatientData.radiology = { ...finalPatientData.radiology, plan: {...finalPatientData.radiology.plan!, status: 'REQUESTED'}};
-            if(finalPatientData?.medicalAdmission) finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED'};
-            if(finalPatientData?.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED'};
+        if (hasPendingLab) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED'};
+        if (hasPendingRadiology) finalPatientData.radiology = { ...finalPatientData.radiology, plan: {...finalPatientData.radiology.plan!, status: 'REQUESTED'}};
+        if (finalPatientData?.medicalAdmission) finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED'};
+        if (finalPatientData?.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED'};
+        
+        // If there are no pending tasks, mark as completed
+        if (!hasPendingLab && !hasPendingRadiology && !hasPendingMedicalAdmission && !hasPendingSurgicalAdmission) {
+            newStatus = 'COMPLETED';
         }
         
         if (needsPharmacy) {
@@ -478,8 +464,6 @@ export default function DoctorPage() {
         const totalPending = departments.reduce((acc, d) => acc + d.pendingCount, 0);
         const totalLabPending = departments.reduce((acc, d) => acc + d.labPendingCount, 0);
         const totalRadiologyPending = departments.reduce((acc, d) => acc + d.radiologyPendingCount, 0);
-        const totalLabReviews = departments.reduce((acc, d) => acc + d.labReviewCount, 0);
-        const totalRadiologyReviews = departments.reduce((acc, d) => acc + d.radiologyReviewCount, 0);
 
         return (
             <Card className="shadow-sm sticky top-0 z-10 bg-background/95 backdrop-blur-sm rounded-none border-x-0 border-t-0">
@@ -497,8 +481,6 @@ export default function DoctorPage() {
                             <Badge variant="destructive" className="text-xs">Pending: {totalPending}</Badge>
                             {totalLabPending > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending: {totalLabPending}</Badge>}
                             {totalRadiologyPending > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending: {totalRadiologyPending}</Badge>}
-                            {totalLabReviews > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Review: {totalLabReviews}</Badge>}
-                            {totalRadiologyReviews > 0 && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Review: {totalRadiologyReviews}</Badge>}
                         </div>
                     </div>
                 </CardHeader>
@@ -510,9 +492,8 @@ export default function DoctorPage() {
         const isInitialConsultSaved = !!patient.doctorHasSaved;
         const notes = patientNotes[patient.id] || patient;
         
-        const isLabReviewing = patient.labTests?.status === 'COMPLETED';
-        const isRadiologyReviewing = patient.radiology?.plan?.status === 'COMPLETED';
-        const isAdmissionEditable = isInitialConsultSaved && (isLabReviewing || isRadiologyReviewing);
+        const isReviewing = patient.labTests?.status === 'COMPLETED' || patient.radiology?.plan?.status === 'COMPLETED';
+        const isAdmissionEditable = isInitialConsultSaved && isReviewing;
 
 
         return (
@@ -529,11 +510,11 @@ export default function DoctorPage() {
                                     {patient.status === 'COMPLETED' && <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs">Completed</Badge>}
                                     {patient.status === 'PENDING' && !patient.doctorHasSaved && <Badge variant="destructive" className="text-xs">Pending</Badge>}
                                     
-                                    {patient.doctorHasSaved && patient.labTests?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending</Badge>}
-                                    {patient.doctorHasSaved && patient.radiology?.plan?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending</Badge>}
+                                    {patient.labTests?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending</Badge>}
+                                    {patient.radiology?.plan?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending</Badge>}
 
-                                    {patient.doctorHasSaved && patient.labTests?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Review</Badge>}
-                                    {patient.doctorHasSaved && patient.radiology?.plan?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Review</Badge>}
+                                    {patient.labTests?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Completed</Badge>}
+                                    {patient.radiology?.plan?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Completed</Badge>}
 
                                     <Badge variant={patient.appointmentType === 'NEW' ? 'default' : 'secondary'} className="text-xs">{patient.appointmentType}</Badge>
                                 </div>
@@ -860,8 +841,6 @@ export default function DoctorPage() {
                                             <Badge variant="destructive" className="text-xs">P: {dept.pendingCount}</Badge>
                                             {dept.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">LP: {dept.labPendingCount}</Badge>}
                                             {dept.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">RP: {dept.radiologyPendingCount}</Badge>}
-                                            {dept.labReviewCount > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">LR: {dept.labReviewCount}</Badge>}
-                                            {dept.radiologyReviewCount > 0 && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">RR: {dept.radiologyReviewCount}</Badge>}
                                         </div>
                                     </div>
                                 </AccordionTrigger>
@@ -877,8 +856,6 @@ export default function DoctorPage() {
                                                             <Badge variant="destructive" className="text-xs">P: {doctor.pendingCount}</Badge>
                                                             {doctor.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">LP: {doctor.labPendingCount}</Badge>}
                                                             {doctor.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">RP: {doctor.radiologyPendingCount}</Badge>}
-                                                            {doctor.labReviewCount > 0 && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">LR: {doctor.labReviewCount}</Badge>}
-                                                             {doctor.radiologyReviewCount > 0 && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">RR: {doctor.radiologyReviewCount}</Badge>}
                                                          </div>
                                                      </div>
                                                 </AccordionTrigger>
@@ -930,3 +907,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
