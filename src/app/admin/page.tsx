@@ -46,6 +46,11 @@ interface DepartmentWithDoctors extends Department {
     newDoctorName: string;
 }
 
+const initialPermissions = (Object.keys(AppPermissions) as AppPage[]).reduce((acc, key) => {
+    acc[key] = { read: false, write: false };
+    return acc;
+}, {} as { [K in AppPage]: { read: boolean; write: boolean } });
+
 
 export default function AdminPage() {
   const [departments, setDepartments] = useState<DepartmentWithDoctors[]>([]);
@@ -54,6 +59,11 @@ export default function AdminPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const { toast } = useToast();
+
+  // User Management State
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [newUserPermissions, setNewUserPermissions] = useState(initialPermissions);
   const [selectedDepartments, setSelectedDepartments] = useState<Record<string, boolean>>({});
 
   const handleDepartmentSelection = (deptId: string) => {
@@ -69,6 +79,33 @@ export default function AdminPage() {
       });
     }
     setSelectedDepartments(newSelected);
+  };
+  
+  const handlePermissionChange = (page: AppPage, type: 'read' | 'write', checked: boolean) => {
+    setNewUserPermissions(prev => ({
+        ...prev,
+        [page]: {
+            ...prev[page],
+            [type]: checked
+        }
+    }));
+  };
+
+  const handleCreateUser = () => {
+    // This is where you would integrate with Firebase Auth
+    console.log("Creating user with the following details:");
+    console.log("Email:", newUserEmail);
+    console.log("Password:", newUserPassword);
+    console.log("Permissions:", newUserPermissions);
+    const selectedDeptNames = departments
+        .filter(d => selectedDepartments[d.id])
+        .map(d => d.name);
+    console.log("Department Access:", selectedDeptNames.length > 0 ? selectedDeptNames : 'None');
+
+    toast({
+        title: 'Check Console',
+        description: 'User details have been logged to the browser console.',
+    });
   };
 
 
@@ -479,8 +516,8 @@ export default function AdminPage() {
                            </CardHeader>
                            <CardContent className="space-y-4">
                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <Input placeholder="User Email" type="email" />
-                                    <Input placeholder="Password" type="password" />
+                                    <Input placeholder="User Email" type="email" value={newUserEmail} onChange={(e) => setNewUserEmail(e.target.value)} />
+                                    <Input placeholder="Password" type="password" value={newUserPassword} onChange={(e) => setNewUserPassword(e.target.value)} />
                                </div>
                                <div>
                                    <Label className="font-semibold text-sm">Page Permissions</Label>
@@ -490,11 +527,19 @@ export default function AdminPage() {
                                                 <Label className="font-medium">{AppPermissions[key]}</Label>
                                                 <div className="flex items-center gap-4">
                                                     <div className="flex items-center gap-1.5">
-                                                        <Checkbox id={`${key}-read`} />
+                                                        <Checkbox 
+                                                            id={`${key}-read`} 
+                                                            checked={newUserPermissions[key].read}
+                                                            onCheckedChange={(checked) => handlePermissionChange(key, 'read', !!checked)}
+                                                        />
                                                         <Label htmlFor={`${key}-read`} className="text-xs font-normal">View</Label>
                                                     </div>
                                                      <div className="flex items-center gap-1.5">
-                                                        <Checkbox id={`${key}-write`}/>
+                                                        <Checkbox 
+                                                            id={`${key}-write`}
+                                                            checked={newUserPermissions[key].write}
+                                                            onCheckedChange={(checked) => handlePermissionChange(key, 'write', !!checked)}
+                                                        />
                                                         <Label htmlFor={`${key}-write`} className="text-xs font-normal">Edit</Label>
                                                     </div>
                                                 </div>
@@ -531,7 +576,7 @@ export default function AdminPage() {
                                        Only applies if "Doctor View" permission is given. Restricts the user to specific departments.
                                    </p>
                                </div>
-                               <Button><UserPlus className="mr-2 h-4 w-4" /> Create User</Button>
+                               <Button onClick={handleCreateUser}><UserPlus className="mr-2 h-4 w-4" /> Create User</Button>
                            </CardContent>
                        </Card>
 
