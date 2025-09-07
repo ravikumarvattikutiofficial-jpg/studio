@@ -134,7 +134,7 @@ export default function DoctorPage() {
                                if (p.labTests?.status === 'REQUESTED') {
                                     counts.labPending++;
                                 }
-                                if (p.radiology?.plan?.status === 'REQUESTED') {
+                               if (p.radiology?.plan?.status === 'REQUESTED') {
                                     counts.radiologyPending++;
                                 }
                            }
@@ -373,19 +373,20 @@ export default function DoctorPage() {
             } else {
                  finalPatientData.status = 'PENDING';
             }
-        } else { 
+        } else {
             if (finalPatientData.medicalAdmission && !originalPatient.medicalAdmission) finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED' };
             if (finalPatientData.surgicalAdmission && !originalPatient.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED' };
-            
+
             const wasLabRequested = !!originalPatient.labTests?.plan;
             const wasRadiologyRequested = !!originalPatient.radiology?.tests && originalPatient.radiology.tests.length > 0;
             const isLabReportCompleted = wasLabRequested && originalPatient.labTests?.status === 'COMPLETED';
             const isRadiologyReportCompleted = wasRadiologyRequested && originalPatient.radiology?.plan?.status === 'COMPLETED';
+            
             const areAllReportsReadyForReview = 
                 (!wasLabRequested || isLabReportCompleted || originalPatient.labTests?.status === 'CANCELLED') &&
                 (!wasRadiologyRequested || isRadiologyReportCompleted || originalPatient.radiology?.plan?.status === 'CANCELLED');
             
-            if(areAllReportsReadyForReview) {
+            if (areAllReportsReadyForReview) {
                  finalPatientData.status = 'COMPLETED';
             }
         }
@@ -517,12 +518,37 @@ export default function DoctorPage() {
         
         const isReviewing = isInitialConsultSaved && patient.status !== 'COMPLETED' && areAllReportsReadyForReview;
 
-        const hasAdvisedMedical = !!patient.medicalAdmission;
-        const hasAdvisedSurgical = !!patient.surgicalAdmission;
+        const canEditAdmissions = !isInitialConsultSaved || (isReviewing && !patient.medicalAdmission && !patient.surgicalAdmission);
 
         const isSaveDisabled = isCurrentlySaving;
         
-        const canEditAdmissions = !isInitialConsultSaved || (isReviewing && !hasAdvisedMedical && !hasAdvisedSurgical);
+        const getButtonState = () => {
+            if (patient.status === 'COMPLETED') {
+                return (
+                    <Button size="sm" disabled>
+                        <CheckCircle2 className="mr-2 h-4 w-4" />
+                        Completed
+                    </Button>
+                );
+            }
+            if (isReviewing) {
+                return (
+                    <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isSaveDisabled}>
+                        {isCurrentlySaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
+                        Review Reports
+                    </Button>
+                );
+            }
+            if (!isInitialConsultSaved) {
+                return (
+                    <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isSaveDisabled}>
+                        {isCurrentlySaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
+                        Save & Update Status
+                    </Button>
+                );
+            }
+            return null;
+        };
 
 
         return (
@@ -742,13 +768,14 @@ export default function DoctorPage() {
                                 </div>
 
 
+                                {/* Admissions */}
                                 <div className="space-y-3">
                                     <div className="flex items-center gap-2">
                                         <Checkbox 
                                             id={`${patient.id}-medicalAdmission`} 
                                             checked={!!notes.medicalAdmission}
                                             onCheckedChange={() => handleAdmissionChange(patient.id, 'medicalAdmission')}
-                                            disabled={isInitialConsultSaved || !!notes.surgicalAdmission || hasAdvisedSurgical}
+                                            disabled={!canEditAdmissions || !!notes.surgicalAdmission}
                                         />
                                         <Label htmlFor={`${patient.id}-medicalAdmission`} className="font-semibold flex items-center gap-2"><Hospital className="h-4 w-4" /> Medical Admission</Label>
                                     </div>
@@ -758,7 +785,7 @@ export default function DoctorPage() {
                                             value={(notes.medicalAdmission as any)?.status || 'IMMEDIATE'}
                                             onValueChange={(value) => handlePlanChange(patient.id, 'medicalAdmission', 'status', value as 'IMMEDIATE' | 'PLANNED')}
                                             className="flex gap-4"
-                                            disabled={isInitialConsultSaved}
+                                            disabled={!canEditAdmissions}
                                         >
                                             <div className="flex items-center space-x-2">
                                                 <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-medical-immediate`} />
@@ -775,7 +802,7 @@ export default function DoctorPage() {
                                                     <Button
                                                         variant={"outline"}
                                                         className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.medicalAdmission as any)?.date && "text-muted-foreground")}
-                                                        disabled={isInitialConsultSaved}
+                                                        disabled={!canEditAdmissions}
                                                     >
                                                         {(notes.medicalAdmission as any)?.date ? (
                                                             format(safeFormatDate((notes.medicalAdmission as any)?.date)!, "PPP")
@@ -790,7 +817,7 @@ export default function DoctorPage() {
                                                         mode="single"
                                                         selected={safeFormatDate((notes.medicalAdmission as any)?.date)}
                                                         onSelect={(date) => handlePlanChange(patient.id, 'medicalAdmission', 'date', date)}
-                                                        disabled={(date) => date < new Date() || isInitialConsultSaved}
+                                                        disabled={(date) => date < new Date() || !canEditAdmissions}
                                                         initialFocus
                                                     />
                                                 </PopoverContent>
@@ -805,7 +832,7 @@ export default function DoctorPage() {
                                             id={`${patient.id}-surgicalAdmission`} 
                                             checked={!!notes.surgicalAdmission}
                                             onCheckedChange={() => handleAdmissionChange(patient.id, 'surgicalAdmission')}
-                                            disabled={isInitialConsultSaved || !!notes.medicalAdmission || hasAdvisedMedical}
+                                            disabled={!canEditAdmissions || !!notes.medicalAdmission}
                                         />
                                         <Label htmlFor={`${patient.id}-surgicalAdmission`} className="font-semibold flex items-center gap-2"><Scissors className="h-4 w-4" /> Surgical Admission</Label>
                                     </div>
@@ -815,7 +842,7 @@ export default function DoctorPage() {
                                             value={(notes.surgicalAdmission as any)?.status || 'IMMEDIATE'}
                                             onValueChange={(value) => handlePlanChange(patient.id, 'surgicalAdmission', 'status', value as 'IMMEDIATE' | 'PLANNED')}
                                             className="flex gap-4"
-                                            disabled={isInitialConsultSaved}
+                                            disabled={!canEditAdmissions}
                                         >
                                             <div className="flex items-center space-x-2">
                                                 <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-surgical-immediate`} />
@@ -832,7 +859,7 @@ export default function DoctorPage() {
                                                     <Button
                                                         variant={"outline"}
                                                         className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.surgicalAdmission as any)?.date && "text-muted-foreground")}
-                                                        disabled={isInitialConsultSaved}
+                                                        disabled={!canEditAdmissions}
                                                     >
                                                         {(notes.surgicalAdmission as any)?.date ? (
                                                             format(safeFormatDate((notes.surgicalAdmission as any)?.date)!, "PPP")
@@ -847,7 +874,7 @@ export default function DoctorPage() {
                                                         mode="single"
                                                         selected={safeFormatDate((notes.surgicalAdmission as any)?.date)}
                                                         onSelect={(date) => handlePlanChange(patient.id, 'surgicalAdmission', 'date', date)}
-                                                        disabled={(date) => date < new Date() || isInitialConsultSaved}
+                                                        disabled={(date) => date < new Date() || !canEditAdmissions}
                                                         initialFocus
                                                     />
                                                 </PopoverContent>
@@ -858,22 +885,7 @@ export default function DoctorPage() {
                                 </div>
                                 
                                 <div className="flex justify-end gap-2">
-                                    {patient.status === 'COMPLETED' ? (
-                                        <Button size="sm" disabled>
-                                            <CheckCircle2 className="mr-2 h-4 w-4" />
-                                            Completed
-                                        </Button>
-                                    ) : !isInitialConsultSaved ? (
-                                        <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isSaveDisabled}>
-                                            {isCurrentlySaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
-                                            Save & Update Status
-                                        </Button>
-                                    ) : isReviewing ? (
-                                        <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isSaveDisabled}>
-                                            {isCurrentlySaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
-                                            Review Reports
-                                        </Button>
-                                    ) : null}
+                                    {getButtonState()}
                                 </div>
                             </div>
                         </AccordionContent>
