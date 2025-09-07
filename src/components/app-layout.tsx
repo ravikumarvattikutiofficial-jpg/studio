@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { ClipboardPlus, LayoutDashboard, Lock, Stethoscope, ShieldCheck, FlaskConical, Atom, Pill, ClipboardCheck } from 'lucide-react';
+import { ClipboardPlus, Lock } from 'lucide-react';
 import {
   SidebarProvider,
   Sidebar,
@@ -20,18 +20,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { useAuth } from '@/context/auth-context';
-import { AppPage } from '@/lib/types';
-
-
-const allMenuItems: { href: string; label: string; icon: React.ElementType, page: AppPage }[] = [
-  { href: '/front-office', label: 'Front Office', icon: LayoutDashboard, page: 'front-office' },
-  { href: '/doctor', label: 'Doctor View', icon: Stethoscope, page: 'doctor' },
-  { href: '/lab', label: 'Lab', icon: FlaskConical, page: 'lab' },
-  { href: '/radiology', label: 'Radiology', icon: Atom, page: 'radiology' },
-  { href: '/pharmacy', label: 'Pharmacy', icon: Pill, page: 'pharmacy' },
-  { href: '/admission-desk', label: 'Admission Desk', icon: ClipboardCheck, page: 'admission-desk' },
-  { href: '/admin', label: 'Admin', icon: ShieldCheck, page: 'admin' },
-];
+import { allMenuItems } from '@/lib/navigation';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

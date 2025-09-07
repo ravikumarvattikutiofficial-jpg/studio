@@ -5,7 +5,9 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
+import { getAuth, signInWithEmailAndPassword, User } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -14,6 +16,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Loader2, LogIn } from 'lucide-react';
 import Link from 'next/link';
+import type { UserProfile } from '@/lib/types';
+import { allMenuItems } from '@/lib/navigation';
+
 
 const loginSchema = z.object({
   email: z.string().email({ message: "Invalid email address." }),
@@ -36,15 +41,71 @@ export default function LoginPage() {
     },
   });
 
+  const getRedirectPath = (userProfile: UserProfile | null): string => {
+      if (!userProfile?.permissions) return '/login';
+
+      if (userProfile.permissions.admin?.read) {
+          return '/front-office'; 
+      }
+      
+      for (const item of allMenuItems) {
+          if (userProfile.permissions[item.page]?.read) {
+              return item.href;
+          }
+      }
+      return '/login';
+  }
+
   const onSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, data.email, data.password);
-      toast({
-        title: "Login Successful",
-        description: "Welcome back!",
-      });
-      router.push('/front-office'); // Redirect to a protected page on success
+      const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+      const loggedInUser = userCredential.user;
+
+      // Fetch user profile to determine redirect path
+      const userDocRef = doc(db, 'users', loggedInUser.uid);
+      const userDoc = await getDoc(userDocRef);
+
+      if (userDoc.exists()) {
+        const userProfile = { uid: loggedInUser.uid, ...userDoc.data() } as UserProfile;
+        
+        if (userProfile.locked) {
+            await auth.signOut();
+            toast({
+                variant: 'destructive',
+                title: 'Account Locked',
+                description: 'Your account is locked. Please contact an administrator.',
+            });
+            setIsLoading(false);
+            return;
+        }
+
+        const redirectPath = getRedirectPath(userProfile);
+        
+        if (redirectPath === '/login') {
+             await auth.signOut();
+             toast({
+                variant: 'destructive',
+                title: 'No Permissions',
+                description: 'You do not have permission to access any pages. Please contact an administrator.',
+            });
+        } else {
+            toast({
+                title: "Login Successful",
+                description: "Welcome back!",
+            });
+            router.push(redirectPath);
+        }
+
+      } else {
+         await auth.signOut();
+         toast({
+            variant: 'destructive',
+            title: 'Login Failed',
+            description: "User profile not found.",
+        });
+      }
+
     } catch (error: any) {
       let errorMessage = "An unknown error occurred.";
       if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
