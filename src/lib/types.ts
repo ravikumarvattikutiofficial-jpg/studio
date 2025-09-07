@@ -56,7 +56,7 @@ export type AppPage = keyof typeof AppPermissions;
 
 
 export interface UserProfile {
-  id: string;
+  uid: string;
   email: string;
   permissions: {
     [K in AppPage]?: {
@@ -64,6 +64,6 @@ export interface UserProfile {
       write: boolean;
     }
   };
-  departmentAccess?: 'ALL' | string; // 'ALL' or a specific department name
+  departmentAccess?: string[]; // Array of department names
   locked: boolean;
 }

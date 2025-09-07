@@ -1,6 +1,7 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getFirestore, enableIndexedDbPersistence } from "firebase/firestore";
+import { getAuth } from "firebase/auth";
 
 // Your web app's Firebase configuration
 // IMPORTANT: This is a public configuration and is safe to expose.
@@ -17,6 +18,7 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const db = getFirestore(app);
+const auth = getAuth(app);
 
 // Enable offline persistence
 enableIndexedDbPersistence(db)
@@ -33,4 +35,4 @@ enableIndexedDbPersistence(db)
   });
 
 
-export { app, db };
+export { app, db, auth };

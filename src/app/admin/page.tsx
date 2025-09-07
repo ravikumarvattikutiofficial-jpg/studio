@@ -2,8 +2,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import { db } from '@/lib/firebase';
-import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, writeBatch } from 'firebase/firestore';
+import { db, auth } from '@/lib/firebase';
+import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, writeBatch, setDoc } from 'firebase/firestore';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -56,6 +57,7 @@ export default function AdminPage() {
   const [departments, setDepartments] = useState<DepartmentWithDoctors[]>([]);
   const [newDepartment, setNewDepartment] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isSubmittingUser, setIsSubmittingUser] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const { toast } = useToast();
@@ -91,22 +93,62 @@ export default function AdminPage() {
     }));
   };
 
-  const handleCreateUser = () => {
-    // This is where you would integrate with Firebase Auth
-    console.log("Creating user with the following details:");
-    console.log("Email:", newUserEmail);
-    console.log("Password:", newUserPassword);
-    console.log("Permissions:", newUserPermissions);
-    const selectedDeptNames = departments
-        .filter(d => selectedDepartments[d.id])
-        .map(d => d.name);
-    console.log("Department Access:", selectedDeptNames.length > 0 ? selectedDeptNames : 'None');
+    const handleCreateUser = async () => {
+        setIsSubmittingUser(true);
+        if (!newUserEmail || !newUserPassword) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Email and password are required.' });
+            setIsSubmittingUser(false);
+            return;
+        }
 
-    toast({
-        title: 'Check Console',
-        description: 'User details have been logged to the browser console.',
-    });
-  };
+        try {
+            // Step 1: Create user in Firebase Auth
+            const userCredential = await createUserWithEmailAndPassword(auth, newUserEmail, newUserPassword);
+            const user = userCredential.user;
+
+            // Step 2: Create user profile in Firestore
+            const selectedDeptNames = departments
+                .filter(d => selectedDepartments[d.id])
+                .map(d => d.name);
+            
+            const userProfile: UserProfile = {
+                uid: user.uid,
+                email: user.email!,
+                permissions: newUserPermissions,
+                departmentAccess: selectedDeptNames,
+                locked: false,
+            };
+
+            await setDoc(doc(db, "users", user.uid), userProfile);
+
+            toast({
+                title: 'Success',
+                description: 'User created successfully and permissions assigned.',
+            });
+
+            // Reset form
+            setNewUserEmail('');
+            setNewUserPassword('');
+            setNewUserPermissions(initialPermissions);
+            setSelectedDepartments({});
+
+        } catch (error: any) {
+            const errorCode = error.code;
+            let errorMessage = "An unknown error occurred.";
+            if (errorCode === 'auth/email-already-in-use') {
+                errorMessage = 'This email address is already in use by another account.';
+            } else if (errorCode === 'auth/invalid-email') {
+                errorMessage = 'The email address is not valid.';
+            } else if (errorCode === 'auth/weak-password') {
+                errorMessage = 'The password is too weak. It must be at least 6 characters long.';
+            } else {
+                 errorMessage = error.message;
+            }
+            toast({ variant: 'destructive', title: 'User Creation Failed', description: errorMessage });
+        } finally {
+            setIsSubmittingUser(false);
+        }
+    };
 
 
   const fetchData = useCallback(async () => {
@@ -517,7 +559,7 @@ export default function AdminPage() {
                            <CardContent className="space-y-4">
                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <Input placeholder="User Email" type="email" value={newUserEmail} onChange={(e) => setNewUserEmail(e.target.value)} />
-                                    <Input placeholder="Password" type="password" value={newUserPassword} onChange={(e) => setNewUserPassword(e.target.value)} />
+                                    <Input placeholder="Password (min. 6 characters)" type="password" value={newUserPassword} onChange={(e) => setNewUserPassword(e.target.value)} />
                                </div>
                                <div>
                                    <Label className="font-semibold text-sm">Page Permissions</Label>
@@ -576,7 +618,10 @@ export default function AdminPage() {
                                        Only applies if "Doctor View" permission is given. Restricts the user to specific departments.
                                    </p>
                                </div>
-                               <Button onClick={handleCreateUser}><UserPlus className="mr-2 h-4 w-4" /> Create User</Button>
+                               <Button onClick={handleCreateUser} disabled={isSubmittingUser}>
+                                 {isSubmittingUser ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UserPlus className="mr-2 h-4 w-4" />}
+                                 Create User
+                                </Button>
                            </CardContent>
                        </Card>
 
