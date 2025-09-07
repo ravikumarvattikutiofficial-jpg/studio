@@ -377,17 +377,16 @@ export default function DoctorPage() {
             }
 
             const updatedCombinedData = { ...combinedData, ...finalPatientData };
-            const wasLabRequested = !!updatedCombinedData.labTests?.status;
-            const wasRadiologyRequested = !!updatedCombinedData.radiology?.plan?.status;
+            const wasLabRequested = !!updatedCombinedData.labTests?.plan;
+            const wasRadiologyRequested = !!updatedCombinedData.radiology?.plan?.tests?.length;
             const isLabReportCompleted = wasLabRequested && updatedCombinedData.labTests?.status === 'COMPLETED';
             const isRadiologyReportCompleted = wasRadiologyRequested && updatedCombinedData.radiology?.plan?.status === 'COMPLETED';
-            const hasPendingAdmission = (updatedCombinedData.medicalAdmission?.status === 'REQUESTED') || (updatedCombinedData.surgicalAdmission?.status === 'REQUESTED');
             
             const areAllReportsReadyForReview = 
               (!wasLabRequested || isLabReportCompleted || updatedCombinedData.labTests?.status === 'CANCELLED') &&
               (!wasRadiologyRequested || isRadiologyReportCompleted || updatedCombinedData.radiology?.plan?.status === 'CANCELLED');
               
-            if (areAllReportsReadyForReview && !hasPendingAdmission) {
+            if (areAllReportsReadyForReview) {
                  finalPatientData.status = 'COMPLETED';
             } else {
                  finalPatientData.status = 'PENDING';
@@ -515,18 +514,18 @@ export default function DoctorPage() {
         const isLabReportCompleted = wasLabRequested && patient.labTests?.status === 'COMPLETED';
         const isRadiologyReportCompleted = wasRadiologyRequested && patient.radiology?.plan?.status === 'COMPLETED';
         
-        const areAllReportsReady = 
+        const areAllReportsReadyForReview = 
             (!wasLabRequested || isLabReportCompleted || patient.labTests?.status === 'CANCELLED') &&
             (!wasRadiologyRequested || isRadiologyReportCompleted || patient.radiology?.plan?.status === 'CANCELLED');
         
-        const isReviewing = isInitialConsultSaved && patient.status !== 'COMPLETED' && areAllReportsReady;
+        const isReviewing = isInitialConsultSaved && patient.status !== 'COMPLETED' && areAllReportsReadyForReview;
 
         const hasAdvisedMedical = !!patient.medicalAdmission;
         const hasAdvisedSurgical = !!patient.surgicalAdmission;
-        
-        const canEditAdmissions = isReviewing && !hasAdvisedMedical && !hasAdvisedSurgical;
-        
+
         const isSaveDisabled = isCurrentlySaving;
+        
+        const canEditAdmissions = !isInitialConsultSaved || (isReviewing && !hasAdvisedMedical && !hasAdvisedSurgical);
 
 
         return (
@@ -1001,6 +1000,8 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
 
     
 
