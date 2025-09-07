@@ -390,7 +390,7 @@ export default function DoctorPage() {
         
         const hasPendingLab = finalPatientData.labTests?.status === 'REQUESTED';
         const hasPendingRadiology = finalPatientData.radiology?.plan?.status === 'REQUESTED';
-        
+
         const wasLabDone = !wasLabRequested(originalPatient) || originalPatient.labTests?.status === 'COMPLETED' || originalPatient.labTests?.status === 'CANCELLED';
         const wasRadioDone = !wasRadiologyRequested(originalPatient) || originalPatient.radiology?.plan?.status === 'COMPLETED' || originalPatient.radiology?.plan?.status === 'CANCELLED';
         
