@@ -806,7 +806,7 @@ export default function AdminPage() {
                                                     </TableCell>
                                                     <TableCell className="text-right">
                                                         <div className="flex gap-2 justify-end">
-                                                            <Button variant="outline" size="sm" onClick={() => openEditDialog(user)} disabled={user.uid === adminProfile?.uid}>
+                                                            <Button variant="outline" size="sm" onClick={() => openEditDialog(user)}>
                                                                 <Edit className="mr-2 h-4 w-4" /> Edit
                                                             </Button>
                                                             <AlertDialog>
