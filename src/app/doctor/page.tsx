@@ -127,10 +127,10 @@ export default function DoctorPage() {
                                 if (!p.doctorHasSaved) {
                                     pendingCount++;
                                 }
-                                if (p.labTests?.status === 'COMPLETED') {
+                                if (p.doctorHasSaved && p.labTests?.status === 'COMPLETED') {
                                     labReviewCount++;
                                 }
-                                if (p.radiology?.plan?.status === 'COMPLETED') {
+                                if (p.doctorHasSaved && p.radiology?.plan?.status === 'COMPLETED') {
                                     radiologyReviewCount++;
                                 }
                             }
@@ -322,7 +322,7 @@ export default function DoctorPage() {
             }
             handleCameraDialogChange(false);
         }
-    }, [photo, activePatientId, patientNotes]);
+    }, [photo, activePatientId]);
 
     const handleSave = async (patientId: string) => {
         const patientNotesForId = patientNotes[patientId];
@@ -891,4 +891,3 @@ export default function DoctorPage() {
     );
 }
 
-    
