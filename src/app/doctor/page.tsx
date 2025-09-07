@@ -227,14 +227,17 @@ export default function DoctorPage() {
         setPatientNotes(prev => {
             const currentNotes = prev[patientId] || {};
             const otherAdmissionType = admissionType === 'medicalAdmission' ? 'surgicalAdmission' : 'medicalAdmission';
-            const isChecking = !currentNotes[admissionType];
+            const isChecking = !(currentNotes[admissionType] as any)?.status;
+
+            const newAdmissionState = isChecking
+                ? { status: 'IMMEDIATE', date: null }
+                : null;
 
             return {
                 ...prev,
                 [patientId]: {
                     ...currentNotes,
-                    [admissionType]: isChecking ? { status: 'IMMEDIATE', date: null } : null,
-                    // If checking one, uncheck the other
+                    [admissionType]: newAdmissionState,
                     ...(isChecking && { [otherAdmissionType]: null }),
                 }
             };
@@ -259,15 +262,25 @@ export default function DoctorPage() {
     const handleRadiologyTestChange = (patientId: string, test: string, checked: boolean) => {
         setPatientNotes(prev => {
             const currentRadiology = (prev[patientId]?.radiology || { tests: [], plan: null }) as Patient['radiology'];
-            const newTests = checked 
-                ? [...(currentRadiology?.tests || []), test] 
-                : (currentRadiology?.tests || []).filter(t => t !== test);
+            let newTests = currentRadiology?.tests || [];
+
+            if (checked) {
+                newTests = [...newTests, test];
+            } else {
+                newTests = newTests.filter(t => t !== test);
+            }
             
+            const newRadiology = {
+                ...currentRadiology,
+                tests: newTests,
+                plan: newTests.length > 0 ? (currentRadiology?.plan || { status: 'IMMEDIATE', date: null }) : null
+            };
+
             return {
                 ...prev,
                 [patientId]: {
                     ...prev[patientId],
-                    radiology: { ...currentRadiology, tests: newTests }
+                    radiology: newRadiology
                 }
             };
         });
@@ -347,57 +360,56 @@ export default function DoctorPage() {
         setIsSaving(prev => ({ ...prev, [patientId]: true }));
         const patientNotesForId = patientNotes[patientId];
         const originalPatient = departments.flatMap(d => d.doctors).flatMap(d => d.patients).find(p => p.id === patientId);
-
+    
         if (!patientNotesForId || !originalPatient) {
             toast({ variant: 'destructive', title: 'Error', description: 'No changes to save.' });
             setIsSaving(prev => ({ ...prev, [patientId]: false }));
             return;
         }
-
-        let finalPatientData: Partial<Patient> = { ...patientNotesForId };
+    
+        const finalPatientData: Partial<Patient> = { ...patientNotesForId };
         const isInitialSave = !originalPatient.doctorHasSaved;
-        
+    
+        if (finalPatientData.medicalAdmission && !originalPatient.medicalAdmission) {
+            finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED' };
+        }
+        if (finalPatientData.surgicalAdmission && !originalPatient.surgicalAdmission) {
+            finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED' };
+        }
+    
         if (isInitialSave) {
             finalPatientData.doctorHasSaved = true;
-            if(finalPatientData.labTests?.plan) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED' };
-            if (finalPatientData.radiology?.tests && finalPatientData.radiology.tests.length > 0) finalPatientData.radiology = { ...finalPatientData.radiology, plan: {...finalPatientData.radiology.plan!, status: 'REQUESTED'}};
-            if (finalPatientData.medicalAdmission) finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED'};
-            if (finalPatientData.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED'};
-            if (finalPatientData.pharmacy) finalPatientData.pharmacy = { ...finalPatientData.pharmacy, status: 'PENDING' };
-            
-            const needsLabTests = !!finalPatientData.labTests?.plan;
-            const needsRadiology = finalPatientData.radiology?.tests && finalPatientData.radiology.tests.length > 0;
-            
+    
+            if (finalPatientData.labTests?.plan) {
+                finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED' };
+            }
+            if (finalPatientData.radiology?.tests && finalPatientData.radiology.tests.length > 0) {
+                finalPatientData.radiology = { ...finalPatientData.radiology, plan: { ...finalPatientData.radiology.plan!, status: 'REQUESTED' } };
+            }
+            if (finalPatientData.pharmacy) {
+                finalPatientData.pharmacy = { ...finalPatientData.pharmacy, status: 'PENDING' };
+            }
+    
+            const needsLabTests = finalPatientData.labTests?.status === 'REQUESTED';
+            const needsRadiology = finalPatientData.radiology?.plan?.status === 'REQUESTED';
+    
             if (!needsLabTests && !needsRadiology) {
-                 finalPatientData.status = 'COMPLETED';
+                finalPatientData.status = 'COMPLETED';
             } else {
-                 finalPatientData.status = 'PENDING';
+                finalPatientData.status = 'PENDING';
             }
         } else {
-            if (finalPatientData.medicalAdmission && !originalPatient.medicalAdmission) finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED' };
-            if (finalPatientData.surgicalAdmission && !originalPatient.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED' };
-
-            const wasLabRequested = !!originalPatient.labTests?.plan;
-            const wasRadiologyRequested = !!originalPatient.radiology?.tests && originalPatient.radiology.tests.length > 0;
-            const isLabReportCompleted = wasLabRequested && originalPatient.labTests?.status === 'COMPLETED';
-            const isRadiologyReportCompleted = wasRadiologyRequested && originalPatient.radiology?.plan?.status === 'COMPLETED';
-            
-            const areAllReportsReadyForReview = 
-                (!wasLabRequested || isLabReportCompleted || originalPatient.labTests?.status === 'CANCELLED') &&
-                (!wasRadiologyRequested || isRadiologyReportCompleted || originalPatient.radiology?.plan?.status === 'CANCELLED');
-            
-            if (areAllReportsReadyForReview) {
-                 finalPatientData.status = 'COMPLETED';
-            }
+            // This is a review save
+            finalPatientData.status = 'COMPLETED';
         }
-        
+    
         const patientRef = doc(db, "patients", patientId);
         try {
             await updateDoc(patientRef, finalPatientData as any);
             toast({ title: 'Success', description: 'Patient record updated successfully.' });
-            fetchData(); 
+            fetchData();
             setPatientNotes(prev => {
-                const newNotes = {...prev};
+                const newNotes = { ...prev };
                 delete newNotes[patientId];
                 return newNotes;
             });
@@ -408,6 +420,7 @@ export default function DoctorPage() {
             setIsSaving(prev => ({ ...prev, [patientId]: false }));
         }
     };
+    
     
     const initializeNotes = (patient: Patient) => {
       if (!patientNotes[patient.id]) {
@@ -513,13 +526,13 @@ export default function DoctorPage() {
         const isRadiologyReportCompleted = wasRadiologyRequested && patient.radiology?.plan?.status === 'COMPLETED';
         
         const areAllReportsReadyForReview = 
+            isInitialConsultSaved &&
+            patient.status !== 'COMPLETED' &&
             (!wasLabRequested || isLabReportCompleted || patient.labTests?.status === 'CANCELLED') &&
             (!wasRadiologyRequested || isRadiologyReportCompleted || patient.radiology?.plan?.status === 'CANCELLED');
         
-        const isReviewing = isInitialConsultSaved && patient.status !== 'COMPLETED' && areAllReportsReadyForReview;
-
-        const canEditAdmissions = !isInitialConsultSaved || (isReviewing && !patient.medicalAdmission && !patient.surgicalAdmission);
-
+        const canEditAdmissions = !isInitialConsultSaved || areAllReportsReadyForReview;
+        
         const isSaveDisabled = isCurrentlySaving;
         
         const getButtonState = () => {
@@ -531,7 +544,7 @@ export default function DoctorPage() {
                     </Button>
                 );
             }
-            if (isReviewing) {
+            if (areAllReportsReadyForReview) {
                 return (
                     <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isSaveDisabled}>
                         {isCurrentlySaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
@@ -547,7 +560,7 @@ export default function DoctorPage() {
                     </Button>
                 );
             }
-            return null;
+            return null; // No button if pending reports
         };
 
 
@@ -698,9 +711,7 @@ export default function DoctorPage() {
                                             id={`${patient.id}-radiology-main`}
                                             checked={(notes.radiology?.tests || []).length > 0}
                                             onCheckedChange={(checked) => {
-                                                if (!checked) {
-                                                    handleNoteChange(patient.id, 'radiology', { tests: [], plan: null });
-                                                }
+                                                handleNoteChange(patient.id, 'radiology', { tests: checked ? (notes.radiology?.tests || []) : [], plan: checked ? (notes.radiology?.plan || { status: 'IMMEDIATE', date: null }) : null });
                                             }}
                                             disabled={isInitialConsultSaved}
                                         />
@@ -905,20 +916,20 @@ export default function DoctorPage() {
     }
     
     if (departments.length === 0) {
-      return (
-         <div className="space-y-6">
-            {renderHeader()}
-            <Card className="shadow-lg m-2">
-              <CardHeader>
-                <CardTitle>No Appointments</CardTitle>
-                <CardDescription>{currentDate}</CardDescription>
-              </CardHeader>
-              <CardContent className="text-center py-12">
-                <p className="text-muted-foreground">No patients scheduled for today.</p>
-              </CardContent>
-            </Card>
-        </div>
-      );
+        return (
+            <div className="space-y-6">
+                {renderHeader()}
+                <Card className="shadow-lg m-2">
+                <CardHeader>
+                    <CardTitle>No Appointments</CardTitle>
+                    <CardDescription>{currentDate}</CardDescription>
+                </CardHeader>
+                <CardContent className="text-center py-12">
+                    <p className="text-muted-foreground">No patients scheduled for today.</p>
+                </CardContent>
+                </Card>
+            </div>
+        );
     }
     
     return (
@@ -1002,10 +1013,12 @@ export default function DoctorPage() {
             
             <Dialog open={!!previewImage} onOpenChange={(open) => !open && setPreviewImage(null)}>
                 <DialogContent className="max-w-3xl">
-                    <DialogHeader><DialogTitle>Prescription Preview</DialogTitle></Header>
+                    <DialogHeader><DialogTitle>Prescription Preview</DialogTitle></DialogHeader>
                     {previewImage && <Image src={previewImage} alt="Prescription Preview" width={800} height={600} style={{ objectFit: 'contain', width: '100%', height: 'auto' }} />}
                 </DialogContent>
             </Dialog>
         </div>
     );
 }
+
+    
