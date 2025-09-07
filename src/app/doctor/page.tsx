@@ -952,8 +952,8 @@ export default function DoctorPage() {
                             <Card key={dept.id} className="shadow-sm">
                                 <AccordionItem value={dept.id} className="border-b-0">
                                     <AccordionTrigger className="p-2 hover:no-underline text-sm sm:text-base font-semibold">
-                                        <div className="flex items-center w-full gap-2">
-                                            <div className="flex-grow min-w-0">
+                                        <div className="flex justify-between items-center w-full gap-2">
+                                            <div className="min-w-0 flex-1">
                                                 <Tooltip>
                                                     <TooltipTrigger asChild>
                                                         <h3 className="text-primary font-bold text-sm truncate">{dept.name}</h3>
