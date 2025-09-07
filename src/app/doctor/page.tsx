@@ -130,12 +130,12 @@ export default function DoctorPage() {
                                 if (!p.doctorHasSaved) {
                                     counts.pending++;
                                 }
-                                if (p.labTests?.status === 'REQUESTED') {
-                                    counts.labPending++;
-                                }
-                                if (p.radiology?.plan?.status === 'REQUESTED') {
-                                    counts.radiologyPending++;
-                                }
+                            }
+                             if (p.labTests?.status === 'REQUESTED') {
+                                counts.labPending++;
+                            }
+                             if (p.radiology?.plan?.status === 'REQUESTED') {
+                                counts.radiologyPending++;
                             }
                         });
 
@@ -178,6 +178,7 @@ export default function DoctorPage() {
             setIsLoading(false);
         }
     }, [toast]);
+
 
     useEffect(() => {
         fetchData();
@@ -925,5 +926,3 @@ export default function DoctorPage() {
         </div>
     );
 }
-
-    
