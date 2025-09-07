@@ -119,7 +119,7 @@ export default function AdminPage() {
 
   const openEditDialog = (user: UserProfile) => {
     setEditingUser(user);
-    setEditedEmployeeId(user.employeeId);
+    setEditedEmployeeId(user.employeeId || '');
     setEditedUserPermissions(user.permissions || initialPermissions);
     const initialDeptSelection: Record<string, boolean> = {};
     if (user.departmentAccess) {
@@ -946,3 +946,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    
