@@ -127,9 +127,11 @@ export default function DoctorPage() {
                         doctorPatients.forEach(p => {
                            if (p.status === 'COMPLETED') {
                                 counts.completed++;
-                            } else if (!p.doctorHasSaved) {
+                           }
+                           
+                           if (!p.doctorHasSaved) {
                                 counts.pending++;
-                            }
+                           }
 
                             if (p.labTests?.status === 'REQUESTED') {
                                 counts.labPending++;
@@ -227,14 +229,15 @@ export default function DoctorPage() {
             const currentNotes = prev[patientId] || {};
             const otherAdmissionType = admissionType === 'medicalAdmission' ? 'surgicalAdmission' : 'medicalAdmission';
 
-            const newAdmission = { status: 'IMMEDIATE', date: null };
+            const isChecked = !!currentNotes[admissionType];
 
             return {
                 ...prev,
                 [patientId]: {
                     ...currentNotes,
-                    [admissionType]: !!currentNotes[admissionType] ? null : newAdmission,
-                    [otherAdmissionType]: null // Ensure other admission is deselected
+                    [admissionType]: isChecked ? null : { status: 'IMMEDIATE', date: null },
+                    // Uncheck the other admission type if this one is being checked
+                    [otherAdmissionType]: isChecked ? currentNotes[otherAdmissionType] : null
                 }
             };
         });
@@ -359,7 +362,7 @@ export default function DoctorPage() {
         if (isInitialSave) {
             finalPatientData.doctorHasSaved = true;
             
-            if (finalPatientData.labTests?.plan) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED'};
+            if(finalPatientData.labTests?.plan) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED'};
             if (finalPatientData.radiology?.tests && finalPatientData.radiology.tests.length > 0) finalPatientData.radiology = { ...finalPatientData.radiology, plan: {...finalPatientData.radiology.plan!, status: 'REQUESTED'}};
             if (finalPatientData.medicalAdmission) finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED'};
             if (finalPatientData.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED'};
@@ -368,8 +371,8 @@ export default function DoctorPage() {
             finalPatientData.status = 'PENDING';
         } else {
              // This is a subsequent save (review)
-            const wasLabRequested = !!patientDataFromState.labTests;
-            const wasRadiologyRequested = !!patientDataFromState.radiology && patientDataFromState.radiology.tests.length > 0;
+            const wasLabRequested = !!patientDataFromState.labTests?.status;
+            const wasRadiologyRequested = !!patientDataFromState.radiology?.plan?.status;
             const isLabReportCompleted = wasLabRequested && patientDataFromState.labTests?.status === 'COMPLETED';
             const isRadiologyReportCompleted = wasRadiologyRequested && patientDataFromState.radiology?.plan?.status === 'COMPLETED';
 
@@ -381,15 +384,16 @@ export default function DoctorPage() {
                 finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED' };
             }
 
-            const hasPendingAdmission = (!!finalPatientData.medicalAdmission && finalPatientData.medicalAdmission.status === 'REQUESTED') || 
-                                     (!!finalPatientData.surgicalAdmission && finalPatientData.surgicalAdmission.status === 'REQUESTED') ||
-                                     (!!patientDataFromState.medicalAdmission && patientDataFromState.medicalAdmission.status === 'REQUESTED') ||
-                                     (!!patientDataFromState.surgicalAdmission && patientDataFromState.surgicalAdmission.status === 'REQUESTED');
+            const hasPendingAdmission = 
+                (!!finalPatientData.medicalAdmission && finalPatientData.medicalAdmission.status === 'REQUESTED') || 
+                (!!finalPatientData.surgicalAdmission && finalPatientData.surgicalAdmission.status === 'REQUESTED') ||
+                (!!patientDataFromState.medicalAdmission && ['REQUESTED', 'ADMITTED'].includes(patientDataFromState.medicalAdmission.status as string)) ||
+                (!!patientDataFromState.surgicalAdmission && ['REQUESTED', 'ADMITTED'].includes(patientDataFromState.surgicalAdmission.status as string));
 
 
             if (
-              (!wasLabRequested || isLabReportCompleted) &&
-              (!wasRadiologyRequested || isRadiologyReportCompleted) &&
+              (!wasLabRequested || isLabReportCompleted || patientDataFromState.labTests?.status === 'CANCELLED') &&
+              (!wasRadiologyRequested || isRadiologyReportCompleted || patientDataFromState.radiology?.plan?.status === 'CANCELLED') &&
               !hasPendingAdmission
             ) {
                  finalPatientData.status = 'COMPLETED';
@@ -516,27 +520,26 @@ export default function DoctorPage() {
         const wasLabRequested = !!patient.labTests?.status;
         const wasRadiologyRequested = !!patient.radiology?.plan?.status;
         
-        const isLabReportCompleted = patient.labTests?.status === 'COMPLETED';
-        const isRadiologyReportCompleted = patient.radiology?.plan?.status === 'COMPLETED';
-
+        const isLabReportCompleted = wasLabRequested && patient.labTests?.status === 'COMPLETED';
+        const isRadiologyReportCompleted = wasRadiologyRequested && patient.radiology?.plan?.status === 'COMPLETED';
+        
         const areAllReportsReady = 
             (!wasLabRequested || isLabReportCompleted || patient.labTests?.status === 'CANCELLED') &&
             (!wasRadiologyRequested || isRadiologyReportCompleted || patient.radiology?.plan?.status === 'CANCELLED');
-
         
-        const isReadyForFinalReview = isInitialConsultSaved && areAllReportsReady && patient.status !== 'COMPLETED';
+        const isReviewing = isInitialConsultSaved && patient.status !== 'COMPLETED' && areAllReportsReady;
 
         const hasAdvisedMedical = !!patient.medicalAdmission;
         const hasAdvisedSurgical = !!patient.surgicalAdmission;
         
-        const medicalAdmissionEditable = isReadyForFinalReview && !hasAdvisedMedical && !hasAdvisedSurgical;
-        const surgicalAdmissionEditable = isReadyForFinalReview && !hasAdvisedSurgical && !hasAdvisedMedical;
+        const medicalAdmissionEditable = isReviewing && !hasAdvisedMedical && !hasAdvisedSurgical;
+        const surgicalAdmissionEditable = isReviewing && !hasAdvisedSurgical && !hasAdvisedMedical;
         
         const showInitialSaveButton = !isInitialConsultSaved;
-        const showReviewButton = isReadyForFinalReview;
+        const showReviewButton = isReviewing;
         const isReviewButtonDisabled = (wasLabRequested && !isLabReportCompleted && patient.labTests?.status !== 'CANCELLED') || 
-                                       (wasRadiologyRequested && !isRadiologyReportCompleted && patient.radiology?.plan?.status !== 'CANCELLED');
-        
+                                       (wasRadiologyRequested && !isRadiologyReportCompleted && patient.radiology?.plan?.status !== 'CANCELLED') ||
+                                       !areAllReportsReady;
 
         return (
             <Card key={patient.id} className="mb-4 shadow-sm" >
@@ -554,8 +557,10 @@ export default function DoctorPage() {
                                     ) : (
                                         <>
                                             {!patient.doctorHasSaved && <Badge variant="destructive" className="text-xs">Pending Consult</Badge>}
+                                            
                                             {patient.labTests?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs">Lab Pending</Badge>}
                                             {patient.labTests?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-amber-100 text-amber-800 text-xs">Lab Completed</Badge>}
+
                                             {patient.radiology?.plan?.status === 'REQUESTED' && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs">Radiology Pending</Badge>}
                                             {patient.radiology?.plan?.status === 'COMPLETED' && <Badge variant="destructive" className="bg-sky-100 text-sky-800 text-xs">Radiology Completed</Badge>}
                                         </>
