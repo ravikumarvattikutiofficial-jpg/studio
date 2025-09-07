@@ -22,7 +22,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 
 
 interface Doctor {
@@ -942,97 +942,100 @@ export default function DoctorPage() {
     }
     
     return (
-        <div className="h-full flex flex-col">
-            {renderHeader()}
-            
-            <div className="flex-grow overflow-y-auto p-1 sm:p-2">
-                 <Accordion type="multiple" className="w-full space-y-2">
-                    {departments.map(dept => (
-                        <Card key={dept.id} className="shadow-sm">
-                            <AccordionItem value={dept.id} className="border-b-0">
-                                <AccordionTrigger className="p-2 hover:no-underline text-sm sm:text-base font-semibold">
-                                     <div className="flex justify-between items-center w-full gap-2">
-                                        <div className="flex flex-col items-start gap-1 flex-shrink min-w-0">
-                                            <Tooltip>
-                                                <TooltipTrigger asChild>
-                                                    <h3 className="text-primary font-bold text-sm truncate">{dept.name}</h3>
-                                                </TooltipTrigger>
-                                                <TooltipContent>
-                                                    <p>{dept.name}</p>
-                                                </TooltipContent>
-                                            </Tooltip>
-                                            <span className="text-xs text-muted-foreground">
-                                                ({dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'})
-                                            </span>
+        <TooltipProvider>
+            <div className="h-full flex flex-col">
+                {renderHeader()}
+                
+                <div className="flex-grow overflow-y-auto p-1 sm:p-2">
+                    <Accordion type="multiple" className="w-full space-y-2">
+                        {departments.map(dept => (
+                            <Card key={dept.id} className="shadow-sm">
+                                <AccordionItem value={dept.id} className="border-b-0">
+                                    <AccordionTrigger className="p-2 hover:no-underline text-sm sm:text-base font-semibold">
+                                        <div className="flex justify-between items-center w-full gap-2">
+                                            <div className="flex-shrink min-w-0">
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <h3 className="text-primary font-bold text-sm truncate">{dept.name}</h3>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>
+                                                        <p>{dept.name}</p>
+                                                    </TooltipContent>
+                                                </Tooltip>
+                                                <span className="text-xs text-muted-foreground block">
+                                                    ({dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'})
+                                                </span>
+                                            </div>
+                                            <div className="flex gap-1 justify-end flex-shrink-0">
+                                                <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs px-1.5 py-0.5">C: {dept.completedCount}</Badge>
+                                                <Badge variant="destructive" className="text-xs px-1.5 py-0.5">P: {dept.pendingCount}</Badge>
+                                                {dept.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs px-1.5 py-0.5">LP: {dept.labPendingCount}</Badge>}
+                                                {dept.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs px-1.5 py-0.5">RP: {dept.radiologyPendingCount}</Badge>}
+                                            </div>
                                         </div>
-                                        <div className="flex gap-1 justify-end flex-shrink-0">
-                                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs px-1.5 py-0.5">C: {dept.completedCount}</Badge>
-                                            <Badge variant="destructive" className="text-xs px-1.5 py-0.5">P: {dept.pendingCount}</Badge>
-                                            {dept.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs px-1.5 py-0.5">LP: {dept.labPendingCount}</Badge>}
-                                            {dept.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs px-1.5 py-0.5">RP: {dept.radiologyPendingCount}</Badge>}
-                                        </div>
-                                    </div>
-                                </AccordionTrigger>
-                                <AccordionContent className="p-2 sm:p-4 border-t bg-secondary/30">
-                                    <Accordion type="single" collapsible className="w-full space-y-2">
-                                        {dept.doctors.map(doctor => (
-                                            <AccordionItem value={doctor.id} key={doctor.id} className="border rounded-md bg-background">
-                                                <AccordionTrigger className="p-2 sm:p-3 hover:no-underline text-sm font-semibold">
-                                                     <div className="flex justify-between items-center w-full gap-2">
-                                                        <span className="truncate">Dr. {doctor.name}</span>
-                                                         <div className="flex gap-1 flex-wrap justify-end flex-shrink-0">
-                                                            <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs px-1.5 py-0.5">C: {doctor.completedCount}</Badge>
-                                                            <Badge variant="destructive" className="text-xs px-1.5 py-0.5">P: {doctor.pendingCount}</Badge>
-                                                            {doctor.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs px-1.5 py-0.5">LP: {doctor.labPendingCount}</Badge>}
-                                                            {doctor.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs px-1.5 py-0.5">RP: {doctor.radiologyPendingCount}</Badge>}
-                                                         </div>
-                                                     </div>
-                                                </AccordionTrigger>
-                                                <AccordionContent className="px-2 pb-2 sm:px-4 pt-2 border-t">
-                                                     <div className="space-y-2">
-                                                        {doctor.patients.map(patient => renderPatientDetails(patient))}
-                                                    </div>
-                                                </AccordionContent>
-                                            </AccordionItem>
-                                        ))}
-                                    </Accordion>
-                                </AccordionContent>
-                            </AccordionItem>
-                        </Card>
-                    ))}
-                 </Accordion>
+                                    </AccordionTrigger>
+                                    <AccordionContent className="p-2 sm:p-4 border-t bg-secondary/30">
+                                        <Accordion type="single" collapsible className="w-full space-y-2">
+                                            {dept.doctors.map(doctor => (
+                                                <AccordionItem value={doctor.id} key={doctor.id} className="border rounded-md bg-background">
+                                                    <AccordionTrigger className="p-2 sm:p-3 hover:no-underline text-sm font-semibold">
+                                                        <div className="flex justify-between items-center w-full gap-2">
+                                                            <span className="truncate">Dr. {doctor.name}</span>
+                                                            <div className="flex gap-1 flex-wrap justify-end flex-shrink-0">
+                                                                <Badge variant="secondary" className="bg-green-100 text-green-800 text-xs px-1.5 py-0.5">C: {doctor.completedCount}</Badge>
+                                                                <Badge variant="destructive" className="text-xs px-1.5 py-0.5">P: {doctor.pendingCount}</Badge>
+                                                                {doctor.labPendingCount > 0 && <Badge variant="destructive" className="bg-orange-100 text-orange-800 text-xs px-1.5 py-05">LP: {doctor.labPendingCount}</Badge>}
+                                                                {doctor.radiologyPendingCount > 0 && <Badge variant="destructive" className="bg-blue-100 text-blue-800 text-xs px-1.5 py-0.5">RP: {doctor.radiologyPendingCount}</Badge>}
+                                                            </div>
+                                                        </div>
+                                                    </AccordionTrigger>
+                                                    <AccordionContent className="px-2 pb-2 sm:px-4 pt-2 border-t">
+                                                        <div className="space-y-2">
+                                                            {doctor.patients.map(patient => renderPatientDetails(patient))}
+                                                        </div>
+                                                    </AccordionContent>
+                                                </AccordionItem>
+                                            ))}
+                                        </Accordion>
+                                    </AccordionContent>
+                                </AccordionItem>
+                            </Card>
+                        ))}
+                    </Accordion>
+                </div>
+                
+                {/* Dialogs */}
+                <Dialog open={isCameraDialogOpen} onOpenChange={handleCameraDialogChange}>
+                    <DialogContent>
+                        <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></DialogHeader>
+                        <div className="relative">
+                            <video ref={videoRef} className="w-full aspect-video rounded-md bg-black" autoPlay muted playsInline />
+                            {!hasCameraPermission && (
+                                <div className="absolute inset-0 flex items-center justify-center bg-black/80">
+                                    <Alert variant="destructive" className="w-auto">
+                                        <AlertTriangle className="h-4 w-4" />
+                                        <AlertTitle>Camera Access Required</AlertTitle>
+                                        <AlertDescription>
+                                            Please allow camera access.
+                                        </AlertDescription>
+                                    </Alert>
+                                </div>
+                            )}
+                        </div>
+                        <DialogFooter>
+                            <Button onClick={takePhoto} disabled={!hasCameraPermission}>Take Photo</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+                
+                <Dialog open={!!previewImage} onOpenChange={(open) => !open && setPreviewImage(null)}>
+                    <DialogContent className="max-w-3xl">
+                        <DialogHeader><DialogTitle>Prescription Preview</DialogTitle></DialogHeader>
+                        {previewImage && <Image src={previewImage} alt="Prescription Preview" width={800} height={600} style={{ objectFit: 'contain', width: '100%', height: 'auto' }} />}
+                    </DialogContent>
+                </Dialog>
             </div>
-            
-            {/* Dialogs */}
-            <Dialog open={isCameraDialogOpen} onOpenChange={handleCameraDialogChange}>
-                <DialogContent>
-                    <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></DialogHeader>
-                    <div className="relative">
-                        <video ref={videoRef} className="w-full aspect-video rounded-md bg-black" autoPlay muted playsInline />
-                        {!hasCameraPermission && (
-                             <div className="absolute inset-0 flex items-center justify-center bg-black/80">
-                                <Alert variant="destructive" className="w-auto">
-                                    <AlertTriangle className="h-4 w-4" />
-                                    <AlertTitle>Camera Access Required</AlertTitle>
-                                    <AlertDescription>
-                                        Please allow camera access.
-                                    </AlertDescription>
-                                </Alert>
-                            </div>
-                        )}
-                    </div>
-                    <DialogFooter>
-                        <Button onClick={takePhoto} disabled={!hasCameraPermission}>Take Photo</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-            
-            <Dialog open={!!previewImage} onOpenChange={(open) => !open && setPreviewImage(null)}>
-                <DialogContent className="max-w-3xl">
-                    <DialogHeader><DialogTitle>Prescription Preview</DialogTitle></DialogHeader>
-                    {previewImage && <Image src={previewImage} alt="Prescription Preview" width={800} height={600} style={{ objectFit: 'contain', width: '100%', height: 'auto' }} />}
-                </DialogContent>
-            </Dialog>
-        </div>
+        </TooltipProvider>
     );
 }
+
