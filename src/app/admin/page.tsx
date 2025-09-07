@@ -58,7 +58,7 @@ export default function AdminPage() {
   const [departments, setDepartments] = useState<DepartmentWithDoctors[]>([]);
   const [newDepartment, setNewDepartment] = useState('');
   const [isLoading, setIsLoading] = useState(true);
-  const [isSubmittingUser, setIsSubmittingUser] = useState(isSubmittingUser);
+  const [isSubmittingUser, setIsSubmittingUser] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const { toast } = useToast();
@@ -693,5 +693,3 @@ export default function AdminPage() {
     </div>
   );
 }
-
-    
