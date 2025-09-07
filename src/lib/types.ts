@@ -31,7 +31,6 @@ export type Patient = {
   registeredAt: Timestamp | string;
   appointmentType: 'NEW' | 'REVIEW';
   status: 'PENDING' | 'COMPLETED';
-  reviewPending?: boolean;
   doctorHasSaved?: boolean;
   
   // Fields for doctor's notes

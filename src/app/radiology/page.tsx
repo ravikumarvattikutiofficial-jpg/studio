@@ -93,10 +93,6 @@ export default function RadiologyPage() {
             const updates: any = {
                 'radiology.plan.status': newStatus,
             };
-
-            if (newStatus === 'COMPLETED') {
-                updates.reviewPending = true;
-            }
             
             await updateDoc(patientRef, updates);
 
@@ -234,3 +230,4 @@ export default function RadiologyPage() {
         </div>
     );
 }
+

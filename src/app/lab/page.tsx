@@ -72,10 +72,6 @@ export default function LabPage() {
             const updates: any = {
                 'labTests.status': newStatus,
             };
-
-            if (newStatus === 'COMPLETED') {
-                updates.reviewPending = true;
-            }
             
             await updateDoc(patientRef, updates);
 
@@ -193,3 +189,4 @@ export default function LabPage() {
         </div>
     );
 }
+
