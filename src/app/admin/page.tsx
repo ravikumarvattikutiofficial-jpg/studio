@@ -175,7 +175,10 @@ export default function AdminPage() {
       // Fetch users
       const usersQuery = query(collection(db, 'users'), orderBy('email'));
       const usersSnapshot = await getDocs(usersQuery);
-      const usersList = usersSnapshot.docs.map(doc => doc.data() as UserProfile);
+      const usersList = usersSnapshot.docs.map(doc => ({
+        ...(doc.data() as Omit<UserProfile, 'uid'>),
+        uid: doc.id,
+      }));
       setUsers(usersList);
 
     } catch (error) {
