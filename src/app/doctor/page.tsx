@@ -93,7 +93,7 @@ export default function DoctorPage() {
             const [deptSnapshot, doctorSnapshot, patientSnapshot] = await Promise.all([
                 getDocs(deptQuery),
                 getDocs(doctorQuery),
-                getDocs(patientQuery)
+                getDocs(patientSnapshot)
             ]);
             
             const allPatients = patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
@@ -127,11 +127,9 @@ export default function DoctorPage() {
                             if (p.status === 'COMPLETED') {
                                 counts.completed++;
                             } else {
-                                // A patient is pending if doctor hasn't saved yet
                                 if (!p.doctorHasSaved) {
                                     counts.pending++;
                                 }
-                                // Check for pending services separately
                                 if (p.labTests?.status === 'REQUESTED') {
                                     counts.labPending++;
                                 }
@@ -343,8 +341,6 @@ export default function DoctorPage() {
             
             const hasPendingLab = !!finalPatientData.labTests?.plan;
             const hasPendingRadiology = !!finalPatientData.radiology?.tests && finalPatientData.radiology.tests.length > 0;
-            const hasPendingMedicalAdmission = !!finalPatientData.medicalAdmission;
-            const hasPendingSurgicalAdmission = !!finalPatientData.surgicalAdmission;
             
             if (hasPendingLab) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED'};
             if (hasPendingRadiology) finalPatientData.radiology = { ...finalPatientData.radiology, plan: {...finalPatientData.radiology.plan!, status: 'REQUESTED'}};
@@ -357,9 +353,6 @@ export default function DoctorPage() {
                finalPatientData.pharmacy = null;
             }
 
-            const hasPendingTasks = hasPendingLab || hasPendingRadiology || hasPendingMedicalAdmission || hasPendingSurgicalAdmission;
-            finalPatientData.status = hasPendingTasks ? 'PENDING' : 'COMPLETED';
-
         } else {
             // This is a subsequent save (e.g., adding admission after review)
             if (finalPatientData.medicalAdmission && !patientDataFromState.medicalAdmission) {
@@ -369,6 +362,10 @@ export default function DoctorPage() {
                 finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED' };
             }
         }
+        
+        // Set final status
+        const allServicesResolved = areAllServicesResolved({ ...patientDataFromState, ...finalPatientData });
+        finalPatientData.status = allServicesResolved ? 'COMPLETED' : 'PENDING';
         
         const patientRef = doc(db, "patients", patientId);
         try {
@@ -508,8 +505,10 @@ export default function DoctorPage() {
         const notes = patientNotes[patient.id] || patient;
         
         const isReviewing = patient.labTests?.status === 'COMPLETED' || patient.radiology?.plan?.status === 'COMPLETED';
-        const isAdmissionEditable = isInitialConsultSaved && isReviewing;
-        const showSaveButton = !isInitialConsultSaved || isAdmissionEditable;
+        const isMedicalAdmissionEditable = isReviewing && !patient.medicalAdmission;
+        const isSurgicalAdmissionEditable = isReviewing && !patient.surgicalAdmission;
+        
+        const showSaveButton = !isInitialConsultSaved || isMedicalAdmissionEditable || isSurgicalAdmissionEditable;
 
 
         return (
@@ -726,8 +725,8 @@ export default function DoctorPage() {
 
 
                                 {[
-                                    { id: 'medicalAdmission', title: 'Medical Admission', icon: Hospital, field: 'medicalAdmission' as const },
-                                    { id: 'surgicalAdmission', title: 'Surgical Admission', icon: Scissors, field: 'surgicalAdmission' as const },
+                                    { id: 'medicalAdmission', title: 'Medical Admission', icon: Hospital, field: 'medicalAdmission' as const, editable: isMedicalAdmissionEditable },
+                                    { id: 'surgicalAdmission', title: 'Surgical Admission', icon: Scissors, field: 'surgicalAdmission' as const, editable: isSurgicalAdmissionEditable },
                                 ].map(plan => (
                                      <div key={plan.id} className="space-y-3">
                                         <div className="flex items-center gap-2">
@@ -735,7 +734,7 @@ export default function DoctorPage() {
                                             id={`${patient.id}-${plan.field}`} 
                                             checked={!!notes?.[plan.field]}
                                             onCheckedChange={(checked) => handleNoteChange(patient.id, plan.field, checked ? { status: 'IMMEDIATE', date: null} : null)}
-                                            disabled={isInitialConsultSaved && !isAdmissionEditable}
+                                            disabled={isInitialConsultSaved && !plan.editable}
                                             />
                                             <Label htmlFor={`${patient.id}-${plan.field}`} className="font-semibold flex items-center gap-2"><plan.icon className="h-4 w-4" /> {plan.title}</Label>
                                         </div>
@@ -745,7 +744,7 @@ export default function DoctorPage() {
                                             value={(notes?.[plan.field] as any)?.status || 'IMMEDIATE'}
                                             onValueChange={(value) => handlePlanChange(patient.id, plan.field, 'status', value as 'IMMEDIATE' | 'PLANNED')}
                                             className="flex gap-4"
-                                            disabled={isInitialConsultSaved && !isAdmissionEditable}
+                                            disabled={isInitialConsultSaved && !plan.editable}
                                         >
                                             <div className="flex items-center space-x-2">
                                                 <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-${plan.id}-immediate`} />
@@ -762,7 +761,7 @@ export default function DoctorPage() {
                                                     <Button
                                                         variant={"outline"}
                                                         className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes?.[plan.field] as any)?.date && "text-muted-foreground")}
-                                                        disabled={isInitialConsultSaved && !isAdmissionEditable}
+                                                        disabled={isInitialConsultSaved && !plan.editable}
                                                     >
                                                         {(notes?.[plan.field] as any)?.date ? (
                                                             format(safeFormatDate((notes?.[plan.field] as any)?.date)!, "PPP")
@@ -777,7 +776,7 @@ export default function DoctorPage() {
                                                         mode="single"
                                                         selected={safeFormatDate((notes?.[plan.field] as any)?.date)}
                                                         onSelect={(date) => handlePlanChange(patient.id, plan.field, 'date', date)}
-                                                        disabled={(date) => date < new Date() || (isInitialConsultSaved && !isAdmissionEditable)}
+                                                        disabled={(date) => date < new Date() || (isInitialConsultSaved && !plan.editable)}
                                                         initialFocus
                                                     />
                                                 </PopoverContent>
@@ -796,7 +795,7 @@ export default function DoctorPage() {
                                         </Button>
                                     )}
 
-                                    {patient.status === 'PENDING' && isInitialConsultSaved && areAllServicesResolved(patient) && (
+                                    {patient.status !== 'COMPLETED' && isInitialConsultSaved && areAllServicesResolved(patient) && (
                                         <Button size="sm" onClick={() => handleMarkCompleted(patient.id)}>
                                             Mark as Completed
                                         </Button>
@@ -924,3 +923,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
