@@ -127,7 +127,7 @@ export default function DoctorPage() {
                         doctorPatients.forEach(p => {
                            if (p.status === 'COMPLETED') {
                                 counts.completed++;
-                           } else { // Only count pending types if overall status is not completed
+                           } else { 
                                if (!p.doctorHasSaved) {
                                     counts.pending++;
                                }
@@ -368,16 +368,8 @@ export default function DoctorPage() {
             
              finalPatientData.status = 'PENDING';
         } else {
-            // This is a subsequent save (review)
-            const wasLabRequested = !!combinedData.labTests?.status;
-            const wasRadiologyRequested = !!combinedData.radiology?.plan?.status;
-            const isLabReportCompleted = wasLabRequested && combinedData.labTests?.status === 'COMPLETED';
-            const isRadiologyReportCompleted = wasRadiologyRequested && combinedData.radiology?.plan?.status === 'COMPLETED';
-
-            const areAllReportsReady = (!wasLabRequested || isLabReportCompleted || combinedData.labTests?.status === 'CANCELLED') &&
-              (!wasRadiologyRequested || isRadiologyReportCompleted || combinedData.radiology?.plan?.status === 'CANCELLED');
-
-             if (finalPatientData.medicalAdmission && !patientDataFromState.medicalAdmission) {
+             // This is a subsequent save (review)
+            if (finalPatientData.medicalAdmission && !patientDataFromState.medicalAdmission) {
                 finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED' };
             }
              if (finalPatientData.surgicalAdmission && !patientDataFromState.surgicalAdmission) {
@@ -385,10 +377,17 @@ export default function DoctorPage() {
             }
 
             const updatedCombinedData = { ...combinedData, ...finalPatientData };
-            
+            const wasLabRequested = !!updatedCombinedData.labTests?.status;
+            const wasRadiologyRequested = !!updatedCombinedData.radiology?.plan?.status;
+            const isLabReportCompleted = wasLabRequested && updatedCombinedData.labTests?.status === 'COMPLETED';
+            const isRadiologyReportCompleted = wasRadiologyRequested && updatedCombinedData.radiology?.plan?.status === 'COMPLETED';
             const hasPendingAdmission = (updatedCombinedData.medicalAdmission?.status === 'REQUESTED') || (updatedCombinedData.surgicalAdmission?.status === 'REQUESTED');
             
-            if (areAllReportsReady && !hasPendingAdmission) {
+            const areAllReportsReadyForReview = 
+              (!wasLabRequested || isLabReportCompleted || updatedCombinedData.labTests?.status === 'CANCELLED') &&
+              (!wasRadiologyRequested || isRadiologyReportCompleted || updatedCombinedData.radiology?.plan?.status === 'CANCELLED');
+              
+            if (areAllReportsReadyForReview && !hasPendingAdmission) {
                  finalPatientData.status = 'COMPLETED';
             } else {
                  finalPatientData.status = 'PENDING';
@@ -510,8 +509,8 @@ export default function DoctorPage() {
         const isCurrentlySaving = isSaving[patient.id];
         const isInitialConsultSaved = !!patient.doctorHasSaved;
         
-        const wasLabRequested = !!patient.labTests?.status;
-        const wasRadiologyRequested = !!patient.radiology?.plan?.status;
+        const wasLabRequested = !!patient.labTests?.plan;
+        const wasRadiologyRequested = !!patient.radiology?.tests && patient.radiology.tests.length > 0;
         
         const isLabReportCompleted = wasLabRequested && patient.labTests?.status === 'COMPLETED';
         const isRadiologyReportCompleted = wasRadiologyRequested && patient.radiology?.plan?.status === 'COMPLETED';
@@ -525,10 +524,8 @@ export default function DoctorPage() {
         const hasAdvisedMedical = !!patient.medicalAdmission;
         const hasAdvisedSurgical = !!patient.surgicalAdmission;
         
-        const canEditAdmissions = !isInitialConsultSaved || (isReviewing && !hasAdvisedMedical && !hasAdvisedSurgical);
+        const canEditAdmissions = isReviewing && !hasAdvisedMedical && !hasAdvisedSurgical;
         
-        const showInitialSaveButton = !isInitialConsultSaved;
-        const showReviewButton = isReviewing;
         const isSaveDisabled = isCurrentlySaving;
 
 
@@ -865,18 +862,22 @@ export default function DoctorPage() {
                                 </div>
                                 
                                 <div className="flex justify-end gap-2">
-                                     {showInitialSaveButton && (
+                                    {patient.status === 'COMPLETED' ? (
+                                        <Button size="sm" disabled>
+                                            <CheckCircle2 className="mr-2 h-4 w-4" />
+                                            Completed
+                                        </Button>
+                                    ) : !isInitialConsultSaved ? (
                                         <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isSaveDisabled}>
                                             {isCurrentlySaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                                             Save & Update Status
                                         </Button>
-                                    )}
-                                    {showReviewButton && (
+                                    ) : isReviewing ? (
                                         <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isSaveDisabled}>
                                             {isCurrentlySaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                                             Review Reports
                                         </Button>
-                                    )}
+                                    ) : null}
                                 </div>
                             </div>
                         </AccordionContent>
@@ -1000,5 +1001,7 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
 
     
