@@ -381,7 +381,11 @@ export default function DoctorPage() {
                 finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED' };
             }
 
-            const hasPendingAdmission = !!finalPatientData.medicalAdmission || !!finalPatientData.surgicalAdmission;
+            const hasPendingAdmission = (!!finalPatientData.medicalAdmission && finalPatientData.medicalAdmission.status === 'REQUESTED') || 
+                                     (!!finalPatientData.surgicalAdmission && finalPatientData.surgicalAdmission.status === 'REQUESTED') ||
+                                     (!!patientDataFromState.medicalAdmission && patientDataFromState.medicalAdmission.status === 'REQUESTED') ||
+                                     (!!patientDataFromState.surgicalAdmission && patientDataFromState.surgicalAdmission.status === 'REQUESTED');
+
 
             if (
               (!wasLabRequested || isLabReportCompleted) &&
@@ -507,18 +511,19 @@ export default function DoctorPage() {
     const renderPatientDetails = (patient: Patient) => {
         const notes = patientNotes[patient.id] || patient;
         const isInitialConsultSaved = !!patient.doctorHasSaved;
+        const isCurrentlySaving = isSaving[patient.id];
         
-        const wasLabRequested = !!patient.labTests;
-        const wasRadiologyRequested = !!patient.radiology && patient.radiology.tests.length > 0;
+        const wasLabRequested = !!patient.labTests?.status;
+        const wasRadiologyRequested = !!patient.radiology?.plan?.status;
         
         const isLabReportCompleted = patient.labTests?.status === 'COMPLETED';
         const isRadiologyReportCompleted = patient.radiology?.plan?.status === 'COMPLETED';
 
         const areAllReportsReady = 
-            (!wasLabRequested || isLabReportCompleted) &&
-            (!wasRadiologyRequested || isRadiologyReportCompleted);
+            (!wasLabRequested || isLabReportCompleted || patient.labTests?.status === 'CANCELLED') &&
+            (!wasRadiologyRequested || isRadiologyReportCompleted || patient.radiology?.plan?.status === 'CANCELLED');
 
-        const isReviewing = isInitialConsultSaved && !areAllReportsReady && patient.status !== 'COMPLETED';
+        
         const isReadyForFinalReview = isInitialConsultSaved && areAllReportsReady && patient.status !== 'COMPLETED';
 
         const hasAdvisedMedical = !!patient.medicalAdmission;
@@ -529,8 +534,9 @@ export default function DoctorPage() {
         
         const showInitialSaveButton = !isInitialConsultSaved;
         const showReviewButton = isReadyForFinalReview;
-        const isReviewButtonDisabled = (wasLabRequested && !isLabReportCompleted) || (wasRadiologyRequested && !isRadiologyReportCompleted);
-        const isCurrentlySaving = isSaving[patient.id];
+        const isReviewButtonDisabled = (wasLabRequested && !isLabReportCompleted && patient.labTests?.status !== 'CANCELLED') || 
+                                       (wasRadiologyRequested && !isRadiologyReportCompleted && patient.radiology?.plan?.status !== 'CANCELLED');
+        
 
         return (
             <Card key={patient.id} className="mb-4 shadow-sm" >
@@ -998,6 +1004,8 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
 
     
 
