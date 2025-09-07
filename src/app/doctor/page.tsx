@@ -227,15 +227,14 @@ export default function DoctorPage() {
         setPatientNotes(prev => {
             const currentNotes = prev[patientId] || {};
             const otherAdmissionType = admissionType === 'medicalAdmission' ? 'surgicalAdmission' : 'medicalAdmission';
-            const isChecked = !!currentNotes[admissionType];
+            const isChecking = !currentNotes[admissionType];
 
             return {
                 ...prev,
                 [patientId]: {
                     ...currentNotes,
-                    [admissionType]: isChecked ? null : { status: 'IMMEDIATE', date: null },
-                    // Uncheck the other admission type if this one is being checked
-                    [otherAdmissionType]: isChecked ? currentNotes[otherAdmissionType] : null
+                    [admissionType]: isChecking ? { status: 'IMMEDIATE', date: null } : null,
+                    [otherAdmissionType]: isChecking ? null : currentNotes[otherAdmissionType]
                 }
             };
         });
@@ -344,55 +343,51 @@ export default function DoctorPage() {
     }, [photo, activePatientId]);
 
     const handleSave = async (patientId: string) => {
-        setIsSaving(prev => ({...prev, [patientId]: true}));
+        setIsSaving(prev => ({ ...prev, [patientId]: true }));
         const patientDataFromState = departments.flatMap(d => d.doctors).flatMap(d => d.patients).find(p => p.id === patientId);
         const patientNotesForId = patientNotes[patientId];
 
         if (!patientDataFromState) {
             toast({ variant: 'destructive', title: 'Error', description: 'Patient data not found.' });
-            setIsSaving(prev => ({...prev, [patientId]: false}));
+            setIsSaving(prev => ({ ...prev, [patientId]: false }));
             return;
         }
-        
+
         let finalPatientData: Partial<Patient> = { ...patientNotesForId };
+        const combinedData = { ...patientDataFromState, ...finalPatientData };
         
         const isInitialSave = !patientDataFromState.doctorHasSaved;
-        
+
         if (isInitialSave) {
             finalPatientData.doctorHasSaved = true;
-            
-            if(finalPatientData.labTests?.plan) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED'};
+            if(finalPatientData.labTests?.plan) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED' };
             if (finalPatientData.radiology?.tests && finalPatientData.radiology.tests.length > 0) finalPatientData.radiology = { ...finalPatientData.radiology, plan: {...finalPatientData.radiology.plan!, status: 'REQUESTED'}};
             if (finalPatientData.medicalAdmission) finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED'};
             if (finalPatientData.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED'};
             if (finalPatientData.pharmacy) finalPatientData.pharmacy = { ...finalPatientData.pharmacy, status: 'PENDING' };
             
-            finalPatientData.status = 'PENDING';
+             finalPatientData.status = 'PENDING';
         } else {
             // This is a subsequent save (review)
-            const combinedPatientData = { ...patientDataFromState, ...finalPatientData };
-            
-            // Handle new admission requests during review
-            if (finalPatientData.medicalAdmission && !patientDataFromState.medicalAdmission) {
+            const wasLabRequested = !!combinedData.labTests?.status;
+            const wasRadiologyRequested = !!combinedData.radiology?.plan?.status;
+            const isLabReportCompleted = wasLabRequested && combinedData.labTests?.status === 'COMPLETED';
+            const isRadiologyReportCompleted = wasRadiologyRequested && combinedData.radiology?.plan?.status === 'COMPLETED';
+
+            const areAllReportsReady = (!wasLabRequested || isLabReportCompleted || combinedData.labTests?.status === 'CANCELLED') &&
+              (!wasRadiologyRequested || isRadiologyReportCompleted || combinedData.radiology?.plan?.status === 'CANCELLED');
+
+             if (finalPatientData.medicalAdmission && !patientDataFromState.medicalAdmission) {
                 finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED' };
             }
              if (finalPatientData.surgicalAdmission && !patientDataFromState.surgicalAdmission) {
                 finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED' };
             }
-            
-            // Re-evaluate combined data for admission status after potential new request
-            const updatedCombinedData = { ...combinedPatientData, ...finalPatientData };
 
-            const wasLabRequested = !!updatedCombinedData.labTests?.status;
-            const wasRadiologyRequested = !!updatedCombinedData.radiology?.plan?.status;
-            const isLabReportCompleted = wasLabRequested && updatedCombinedData.labTests?.status === 'COMPLETED';
-            const isRadiologyReportCompleted = wasRadiologyRequested && updatedCombinedData.radiology?.plan?.status === 'COMPLETED';
-            const hasPendingAdmission = (updatedCombinedData.medicalAdmission && updatedCombinedData.medicalAdmission.status === 'REQUESTED') || 
-                                      (updatedCombinedData.surgicalAdmission && updatedCombinedData.surgicalAdmission.status === 'REQUESTED');
+            const updatedCombinedData = { ...combinedData, ...finalPatientData };
             
-            const areAllReportsReady = (!wasLabRequested || isLabReportCompleted || updatedCombinedData.labTests?.status === 'CANCELLED') &&
-              (!wasRadiologyRequested || isRadiologyReportCompleted || updatedCombinedData.radiology?.plan?.status === 'CANCELLED');
-
+            const hasPendingAdmission = (updatedCombinedData.medicalAdmission?.status === 'REQUESTED') || (updatedCombinedData.surgicalAdmission?.status === 'REQUESTED');
+            
             if (areAllReportsReady && !hasPendingAdmission) {
                  finalPatientData.status = 'COMPLETED';
             } else {
@@ -414,7 +409,7 @@ export default function DoctorPage() {
             console.error("Failed to update patient record:", error);
             toast({ variant: 'destructive', title: 'Error', description: 'Failed to save patient record.' });
         } finally {
-            setIsSaving(prev => ({...prev, [patientId]: false}));
+            setIsSaving(prev => ({ ...prev, [patientId]: false }));
         }
     };
     
@@ -512,8 +507,8 @@ export default function DoctorPage() {
 
     const renderPatientDetails = (patient: Patient) => {
         const notes = patientNotes[patient.id] || patient;
-        const isInitialConsultSaved = !!patient.doctorHasSaved;
         const isCurrentlySaving = isSaving[patient.id];
+        const isInitialConsultSaved = !!patient.doctorHasSaved;
         
         const wasLabRequested = !!patient.labTests?.status;
         const wasRadiologyRequested = !!patient.radiology?.plan?.status;
@@ -530,12 +525,12 @@ export default function DoctorPage() {
         const hasAdvisedMedical = !!patient.medicalAdmission;
         const hasAdvisedSurgical = !!patient.surgicalAdmission;
         
-        const medicalAdmissionEditable = isReviewing && !hasAdvisedMedical && !hasAdvisedSurgical;
-        const surgicalAdmissionEditable = isReviewing && !hasAdvisedSurgical && !hasAdvisedMedical;
+        const canEditAdmissions = !isInitialConsultSaved || (isReviewing && !hasAdvisedMedical && !hasAdvisedSurgical);
         
         const showInitialSaveButton = !isInitialConsultSaved;
         const showReviewButton = isReviewing;
-        const isReviewButtonDisabled = isCurrentlySaving;
+        const isSaveDisabled = isCurrentlySaving;
+
 
         return (
             <Card key={patient.id} className="mb-4 shadow-sm" >
@@ -760,7 +755,7 @@ export default function DoctorPage() {
                                             id={`${patient.id}-medicalAdmission`} 
                                             checked={!!notes.medicalAdmission}
                                             onCheckedChange={() => handleAdmissionChange(patient.id, 'medicalAdmission')}
-                                            disabled={!medicalAdmissionEditable || !!notes.surgicalAdmission || !!patient.surgicalAdmission}
+                                            disabled={!canEditAdmissions || !!notes.surgicalAdmission || hasAdvisedSurgical}
                                         />
                                         <Label htmlFor={`${patient.id}-medicalAdmission`} className="font-semibold flex items-center gap-2"><Hospital className="h-4 w-4" /> Medical Admission</Label>
                                     </div>
@@ -770,7 +765,7 @@ export default function DoctorPage() {
                                             value={(notes.medicalAdmission as any)?.status || 'IMMEDIATE'}
                                             onValueChange={(value) => handlePlanChange(patient.id, 'medicalAdmission', 'status', value as 'IMMEDIATE' | 'PLANNED')}
                                             className="flex gap-4"
-                                            disabled={!medicalAdmissionEditable}
+                                            disabled={!canEditAdmissions}
                                         >
                                             <div className="flex items-center space-x-2">
                                                 <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-medical-immediate`} />
@@ -787,7 +782,7 @@ export default function DoctorPage() {
                                                     <Button
                                                         variant={"outline"}
                                                         className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.medicalAdmission as any)?.date && "text-muted-foreground")}
-                                                        disabled={!medicalAdmissionEditable}
+                                                        disabled={!canEditAdmissions}
                                                     >
                                                         {(notes.medicalAdmission as any)?.date ? (
                                                             format(safeFormatDate((notes.medicalAdmission as any)?.date)!, "PPP")
@@ -802,7 +797,7 @@ export default function DoctorPage() {
                                                         mode="single"
                                                         selected={safeFormatDate((notes.medicalAdmission as any)?.date)}
                                                         onSelect={(date) => handlePlanChange(patient.id, 'medicalAdmission', 'date', date)}
-                                                        disabled={(date) => date < new Date() || !medicalAdmissionEditable}
+                                                        disabled={(date) => date < new Date() || !canEditAdmissions}
                                                         initialFocus
                                                     />
                                                 </PopoverContent>
@@ -817,7 +812,7 @@ export default function DoctorPage() {
                                             id={`${patient.id}-surgicalAdmission`} 
                                             checked={!!notes.surgicalAdmission}
                                             onCheckedChange={() => handleAdmissionChange(patient.id, 'surgicalAdmission')}
-                                            disabled={!surgicalAdmissionEditable || !!notes.medicalAdmission || !!patient.medicalAdmission}
+                                            disabled={!canEditAdmissions || !!notes.medicalAdmission || hasAdvisedMedical}
                                         />
                                         <Label htmlFor={`${patient.id}-surgicalAdmission`} className="font-semibold flex items-center gap-2"><Scissors className="h-4 w-4" /> Surgical Admission</Label>
                                     </div>
@@ -827,7 +822,7 @@ export default function DoctorPage() {
                                             value={(notes.surgicalAdmission as any)?.status || 'IMMEDIATE'}
                                             onValueChange={(value) => handlePlanChange(patient.id, 'surgicalAdmission', 'status', value as 'IMMEDIATE' | 'PLANNED')}
                                             className="flex gap-4"
-                                            disabled={!surgicalAdmissionEditable}
+                                            disabled={!canEditAdmissions}
                                         >
                                             <div className="flex items-center space-x-2">
                                                 <RadioGroupItem value="IMMEDIATE" id={`${patient.id}-surgical-immediate`} />
@@ -844,7 +839,7 @@ export default function DoctorPage() {
                                                     <Button
                                                         variant={"outline"}
                                                         className={cn("w-[240px] pl-3 text-left font-normal mt-2", !(notes.surgicalAdmission as any)?.date && "text-muted-foreground")}
-                                                        disabled={!surgicalAdmissionEditable}
+                                                        disabled={!canEditAdmissions}
                                                     >
                                                         {(notes.surgicalAdmission as any)?.date ? (
                                                             format(safeFormatDate((notes.surgicalAdmission as any)?.date)!, "PPP")
@@ -859,7 +854,7 @@ export default function DoctorPage() {
                                                         mode="single"
                                                         selected={safeFormatDate((notes.surgicalAdmission as any)?.date)}
                                                         onSelect={(date) => handlePlanChange(patient.id, 'surgicalAdmission', 'date', date)}
-                                                        disabled={(date) => date < new Date() || !surgicalAdmissionEditable}
+                                                        disabled={(date) => date < new Date() || !canEditAdmissions}
                                                         initialFocus
                                                     />
                                                 </PopoverContent>
@@ -871,13 +866,13 @@ export default function DoctorPage() {
                                 
                                 <div className="flex justify-end gap-2">
                                      {showInitialSaveButton && (
-                                        <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isCurrentlySaving}>
+                                        <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isSaveDisabled}>
                                             {isCurrentlySaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                                             Save & Update Status
                                         </Button>
                                     )}
                                     {showReviewButton && (
-                                        <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isReviewButtonDisabled}>
+                                        <Button size="sm" onClick={() => handleSave(patient.id)} disabled={isSaveDisabled}>
                                             {isCurrentlySaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                                             Review Reports
                                         </Button>
@@ -1005,3 +1000,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
