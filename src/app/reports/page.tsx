@@ -12,8 +12,8 @@ import { Loader2, Users, Calendar, PieChart, ClipboardCheck, UserCheck, UserPlus
 import { startOfDay, endOfDay } from 'date-fns';
 import { DateRangePicker } from '@/components/date-range-picker';
 import { DateRange } from 'react-day-picker';
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip, LabelList } from 'recharts';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 const getTodaysDateRange = (): DateRange => {
     const todayStart = startOfDay(new Date());
@@ -138,114 +138,123 @@ export default function ReportsPage() {
                     Select a date range and click "Generate Report" to view data.
                 </div>
             ) : (
-                <div className="space-y-6">
-                    {/* Summary Cards */}
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                        <Card>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Total Patients</CardTitle>
-                                <Users className="h-4 w-4 text-muted-foreground" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold">{reportData.totalPatients}</div>
-                            </CardContent>
-                        </Card>
-                        <Card>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">New / Review</CardTitle>
-                                <UserCheck className="h-4 w-4 text-muted-foreground" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold">{reportData.newPatients} / {reportData.reviewPatients}</div>
-                                <p className="text-xs text-muted-foreground">New vs Review appointments</p>
-                            </CardContent>
-                        </Card>
-                        <Card>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Medical Admissions</CardTitle>
-                                <UserPlus className="h-4 w-4 text-muted-foreground" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold">{reportData.medicalAdmissions}</div>
-                            </CardContent>
-                        </Card>
-                        <Card>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Surgical Admissions</CardTitle>
-                                <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
-                            </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold">{reportData.surgicalAdmissions}</div>
-                            </CardContent>
-                        </Card>
-                    </div>
-
-                    <div className="grid gap-6 md:grid-cols-2">
-                        {/* Department-wise Table */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Patients by Department</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                               <div className="max-h-[300px] overflow-y-auto">
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>Department Name</TableHead>
-                                                <TableHead className="text-right">Patient Count</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {reportData.departmentCounts.map(dept => (
-                                                <TableRow key={dept.name}>
-                                                    <TableCell className="font-medium">{dept.name}</TableCell>
-                                                    <TableCell className="text-right">{dept.count}</TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
+                <Accordion type="single" collapsible className="w-full space-y-4" defaultValue="item-1">
+                    <AccordionItem value="item-1">
+                        <AccordionTrigger className='text-lg font-semibold px-4 py-3 bg-card rounded-lg'>Main Dashboard</AccordionTrigger>
+                        <AccordionContent>
+                             <div className="space-y-6 pt-4">
+                                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                                    <Card>
+                                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                            <CardTitle className="text-sm font-medium">Total Patients</CardTitle>
+                                            <Users className="h-4 w-4 text-muted-foreground" />
+                                        </CardHeader>
+                                        <CardContent>
+                                            <div className="text-2xl font-bold">{reportData.totalPatients}</div>
+                                        </CardContent>
+                                    </Card>
+                                    <Card>
+                                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                            <CardTitle className="text-sm font-medium">New / Review</CardTitle>
+                                            <UserCheck className="h-4 w-4 text-muted-foreground" />
+                                        </CardHeader>
+                                        <CardContent>
+                                            <div className="text-2xl font-bold">{reportData.newPatients} / {reportData.reviewPatients}</div>
+                                            <p className="text-xs text-muted-foreground">New vs Review appointments</p>
+                                        </CardContent>
+                                    </Card>
+                                    <Card>
+                                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                            <CardTitle className="text-sm font-medium">Medical Admissions</CardTitle>
+                                            <UserPlus className="h-4 w-4 text-muted-foreground" />
+                                        </CardHeader>
+                                        <CardContent>
+                                            <div className="text-2xl font-bold">{reportData.medicalAdmissions}</div>
+                                        </CardContent>
+                                    </Card>
+                                    <Card>
+                                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                            <CardTitle className="text-sm font-medium">Surgical Admissions</CardTitle>
+                                            <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
+                                        </CardHeader>
+                                        <CardContent>
+                                            <div className="text-2xl font-bold">{reportData.surgicalAdmissions}</div>
+                                        </CardContent>
+                                    </Card>
                                 </div>
-                            </CardContent>
-                        </Card>
 
-                        {/* Doctor-wise Table */}
-                        <Card>
-                             <CardHeader>
-                                <CardTitle>Patients by Doctor</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="max-h-[300px] overflow-y-auto">
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>Doctor Name</TableHead>
-                                                <TableHead className="text-right">Patient Count</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {reportData.doctorCounts.map(doc => (
-                                                <TableRow key={doc.name}>
-                                                    <TableCell className="font-medium">Dr. {doc.name}</TableCell>
-                                                    <TableCell className="text-right">{doc.count}</TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
+                                <div className="grid gap-6 md:grid-cols-2">
+                                    <Card>
+                                        <CardHeader>
+                                            <CardTitle>Patients by Department</CardTitle>
+                                        </CardHeader>
+                                        <CardContent>
+                                           <div className="max-h-[300px] overflow-y-auto">
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>Department Name</TableHead>
+                                                            <TableHead className="text-right">Patient Count</TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {reportData.departmentCounts.map(dept => (
+                                                            <TableRow key={dept.name}>
+                                                                <TableCell className="font-medium">{dept.name}</TableCell>
+                                                                <TableCell className="text-right">{dept.count}</TableCell>
+                                                            </TableRow>
+                                                        ))}
+                                                    </TableBody>
+                                                </Table>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                    <Card>
+                                         <CardHeader>
+                                            <CardTitle>Patients by Doctor</CardTitle>
+                                        </CardHeader>
+                                        <CardContent>
+                                            <div className="max-h-[300px] overflow-y-auto">
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>Doctor Name</TableHead>
+                                                            <TableHead className="text-right">Patient Count</TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {reportData.doctorCounts.map(doc => (
+                                                            <TableRow key={doc.name}>
+                                                                <TableCell className="font-medium">Dr. {doc.name}</TableCell>
+                                                                <TableCell className="text-right">{doc.count}</TableCell>
+                                                            </TableRow>
+                                                        ))}
+                                                    </TableBody>
+                                                </Table>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
                                 </div>
-                            </CardContent>
-                        </Card>
-                    </div>
-
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Custom Report 1</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <p className="text-muted-foreground">This is a placeholder for custom report 1.</p>
-                        </CardContent>
-                    </Card>
-
-                </div>
+                            </div>
+                        </AccordionContent>
+                    </AccordionItem>
+                    
+                    <AccordionItem value="item-2">
+                         <AccordionTrigger className='text-lg font-semibold px-4 py-3 bg-card rounded-lg'>Custom Report 1</AccordionTrigger>
+                         <AccordionContent>
+                            <div className="pt-4">
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Custom Report Details</CardTitle>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <p className="text-muted-foreground">This is a placeholder for custom report 1.</p>
+                                    </CardContent>
+                                </Card>
+                             </div>
+                         </AccordionContent>
+                    </AccordionItem>
+                </Accordion>
             )}
         </div>
     );
