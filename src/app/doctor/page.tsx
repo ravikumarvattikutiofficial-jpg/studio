@@ -142,7 +142,7 @@ export default function DoctorPage() {
                                }
                                if (p.labTests?.status === 'REQUESTED') {
                                     counts.labPending++;
-                                }
+                                 }
                                if (p.radiology?.plan?.status === 'REQUESTED') {
                                     counts.radiologyPending++;
                                 }
@@ -952,19 +952,19 @@ export default function DoctorPage() {
                             <Card key={dept.id} className="shadow-sm">
                                 <AccordionItem value={dept.id} className="border-b-0">
                                     <AccordionTrigger className="p-2 hover:no-underline text-sm sm:text-base font-semibold">
-                                        <div className="flex items-center w-full gap-2">
-                                            <div className="flex-1 min-w-0">
+                                        <div className="flex items-center justify-between w-full gap-2">
+                                            <div className="flex items-center gap-2 min-w-0">
                                                 <Tooltip>
                                                     <TooltipTrigger asChild>
-                                                        <div className="flex items-center gap-2">
-                                                            <h3 className="text-primary font-bold text-sm truncate">{dept.name}</h3>
-                                                            <span className="text-xs text-muted-foreground flex-shrink-0">
-                                                                ({dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'})
-                                                            </span>
+                                                        <div className="flex items-center gap-2 min-w-0 max-w-[150px] sm:max-w-xs">
+                                                          <h3 className="text-primary font-bold text-sm truncate">{dept.name}</h3>
+                                                          <span className="text-xs text-muted-foreground flex-shrink-0">
+                                                              ({dept.doctors.flatMap(d => d.patients).length})
+                                                          </span>
                                                         </div>
                                                     </TooltipTrigger>
                                                     <TooltipContent>
-                                                        <p>{dept.name}</p>
+                                                        <p>{dept.name} ({dept.doctors.flatMap(d => d.patients).length} Patient{dept.doctors.flatMap(d => d.patients).length === 1 ? '' : 's'})</p>
                                                     </TooltipContent>
                                                 </Tooltip>
                                             </div>
@@ -1040,5 +1040,7 @@ export default function DoctorPage() {
         </TooltipProvider>
     );
 }
+
+    
 
     
