@@ -472,11 +472,6 @@ export default function DoctorPage() {
     const renderPatientDetails = (patient: Patient) => {
         const isDisabled = false; // Admin can edit everything
         const notes = patientNotes[patient.id] || patient;
-        const isCompleted = patient.status === 'COMPLETED';
-
-        const showReviewBanner = patient.status === 'PENDING' && patient.reviewPending;
-
-        const { allDone: allTestsDone, pendingTests } = areAllTestsCompleted(patient);
 
         return (
             <Card key={patient.id} className="mb-4 shadow-sm" >
@@ -497,24 +492,6 @@ export default function DoctorPage() {
                             </div>
                         </AccordionTrigger>
                         <AccordionContent className="p-4 border-t bg-secondary/20">
-                            {showReviewBanner && !isCompleted ? (
-                                <div className="flex flex-col items-center justify-center gap-4 p-4 bg-amber-50 border border-amber-200 rounded-lg">
-                                    <AlertTriangle className="h-8 w-8 text-amber-500" />
-                                    <h3 className="text-lg font-semibold">Review Required</h3>
-                                    {!allTestsDone && (
-                                        <Alert variant="default" className="bg-white">
-                                            <Info className="h-4 w-4" />
-                                            <AlertTitle>Tests Pending</AlertTitle>
-                                            <AlertDescription>
-                                                Cannot complete consultation. Waiting for: {pendingTests.join(', ')}.
-                                            </AlertDescription>
-                                        </Alert>
-                                    )}
-                                    <Button size="sm" onClick={() => handleMarkCompleted(patient.id)} disabled={!allTestsDone}>
-                                        <CheckCircle2 className="mr-2 h-4 w-4" /> Mark as Completed
-                                    </Button>
-                                </div>
-                            ) : (
                             <div className="space-y-6">
                                 
                                 {/* Prescription */}
@@ -757,13 +734,12 @@ export default function DoctorPage() {
                                     </Button>
                                 </div>
                             </div>
-                            )}
                         </AccordionContent>
                     </AccordionItem>
                 </Accordion>
             </Card>
         );
-    }
+    };
 
     if (isLoading) {
         return (
@@ -847,7 +823,7 @@ export default function DoctorPage() {
             {/* Dialogs */}
             <Dialog open={isCameraDialogOpen} onOpenChange={handleCameraDialogChange}>
                 <DialogContent>
-                    <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></Header>
+                    <DialogHeader><DialogTitle>Take Prescription Photo</DialogTitle></DialogHeader>
                     <video ref={videoRef} className="w-full aspect-video rounded-md bg-black" autoPlay muted playsInline />
                      {!hasCameraPermission && (
                         <Alert variant="destructive">
@@ -865,7 +841,7 @@ export default function DoctorPage() {
             
             <Dialog open={!!previewImage} onOpenChange={(open) => !open && setPreviewImage(null)}>
                 <DialogContent className="max-w-3xl">
-                    <DialogHeader><DialogTitle>Prescription Preview</DialogTitle></Header>
+                    <DialogHeader><DialogTitle>Prescription Preview</DialogTitle></DialogHeader>
                     {previewImage && <Image src={previewImage} alt="Prescription Preview" width={800} height={600} style={{ objectFit: 'contain', width: '100%', height: 'auto' }} />}
                 </DialogContent>
             </Dialog>
