@@ -29,6 +29,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 
 interface Department {
@@ -57,12 +58,13 @@ export default function AdminPage() {
   const [departments, setDepartments] = useState<DepartmentWithDoctors[]>([]);
   const [newDepartment, setNewDepartment] = useState('');
   const [isLoading, setIsLoading] = useState(true);
-  const [isSubmittingUser, setIsSubmittingUser] = useState(false);
+  const [isSubmittingUser, setIsSubmittingUser] = useState(isSubmittingUser);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const { toast } = useToast();
 
   // User Management State
+  const [users, setUsers] = useState<UserProfile[]>([]);
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('');
   const [newUserPermissions, setNewUserPermissions] = useState(initialPermissions);
@@ -131,6 +133,7 @@ export default function AdminPage() {
             setNewUserPassword('');
             setNewUserPermissions(initialPermissions);
             setSelectedDepartments({});
+            fetchData(); // Refresh user list
 
         } catch (error: any) {
             const errorCode = error.code;
@@ -168,6 +171,12 @@ export default function AdminPage() {
       });
 
       setDepartments(depts);
+
+      // Fetch users
+      const usersQuery = query(collection(db, 'users'), orderBy('email'));
+      const usersSnapshot = await getDocs(usersQuery);
+      const usersList = usersSnapshot.docs.map(doc => doc.data() as UserProfile);
+      setUsers(usersList);
 
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -631,10 +640,50 @@ export default function AdminPage() {
                                <CardDescription>Manage permissions, lock accounts, or change passwords for existing users.</CardDescription>
                            </CardHeader>
                            <CardContent>
-                                {/* Placeholder for user list */}
-                                <div className="border rounded-md p-4 text-center text-muted-foreground">
-                                    User list will be displayed here once Firebase Authentication is integrated.
-                                </div>
+                                {isLoading ? (
+                                    <div className="flex justify-center items-center py-6">
+                                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                                    </div>
+                                ) : users.length === 0 ? (
+                                    <div className="border rounded-md p-4 text-center text-muted-foreground">
+                                        No users found. Create the first user above.
+                                    </div>
+                                ) : (
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Email</TableHead>
+                                                <TableHead>Status</TableHead>
+                                                <TableHead className="text-right">Actions</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {users.map((user) => (
+                                                <TableRow key={user.uid}>
+                                                    <TableCell className="font-medium">{user.email}</TableCell>
+                                                    <TableCell>
+                                                        <Badge variant={user.locked ? 'destructive' : 'default'}>
+                                                            {user.locked ? 'Locked' : 'Active'}
+                                                        </Badge>
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        <div className="flex gap-2 justify-end">
+                                                            <Button variant="outline" size="sm" disabled>
+                                                                <Edit className="mr-2 h-4 w-4" /> Permissions
+                                                            </Button>
+                                                            <Button variant="outline" size="sm" disabled>
+                                                                <Lock className="mr-2 h-4 w-4" /> Lock
+                                                            </Button>
+                                                            <Button variant="outline" size="sm" disabled>
+                                                                <KeyRound className="mr-2 h-4 w-4" /> Password
+                                                            </Button>
+                                                        </div>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                )}
                            </CardContent>
                        </Card>
                    </div>
@@ -644,3 +693,5 @@ export default function AdminPage() {
     </div>
   );
 }
+
+    
