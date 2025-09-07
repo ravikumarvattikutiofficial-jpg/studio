@@ -41,6 +41,9 @@ export default function LabPage() {
                 where("registeredAt", "<=", todayEnd)
             );
             const querySnapshot = await getDocs(q);
+
+            const statusOrder = { 'REQUESTED': 0, 'COMPLETED': 1, 'CANCELLED': 2 };
+
             const requests = querySnapshot.docs
                 .map(doc => {
                     const data = doc.data();
@@ -51,7 +54,14 @@ export default function LabPage() {
                     } as Patient;
                 })
                 .filter(patient => patient.labTests)
-                .sort((a,b) => (a.registeredAt as Date).getTime() - (b.registeredAt as Date).getTime());
+                .sort((a,b) => {
+                    const statusA = statusOrder[a.labTests?.status!] ?? 3;
+                    const statusB = statusOrder[b.labTests?.status!] ?? 3;
+                     if (statusA !== statusB) {
+                        return statusA - statusB;
+                    }
+                    return (a.registeredAt as Date).getTime() - (b.registeredAt as Date).getTime();
+                });
             
             setLabRequests(requests);
         } catch (error) {
@@ -190,3 +200,4 @@ export default function LabPage() {
     );
 }
 
+    

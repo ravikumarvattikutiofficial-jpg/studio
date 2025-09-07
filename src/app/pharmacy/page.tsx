@@ -41,6 +41,7 @@ export default function PharmacyPage() {
                 where("registeredAt", "<=", todayEnd)
             );
             const querySnapshot = await getDocs(q);
+             const statusOrder = { 'PENDING': 0, 'COMPLETED': 1 };
             const requests = querySnapshot.docs
                 .map(doc => {
                     const data = doc.data();
@@ -50,8 +51,15 @@ export default function PharmacyPage() {
                         registeredAt: (data.registeredAt as Timestamp).toDate()
                     } as Patient;
                 })
-                .filter(patient => patient.pharmacy?.status === 'PENDING')
-                .sort((a,b) => (a.registeredAt as Date).getTime() - (b.registeredAt as Date).getTime());
+                .filter(patient => patient.pharmacy) // Filter for any pharmacy request
+                .sort((a,b) => {
+                    const statusA = statusOrder[a.pharmacy?.status!] ?? 2;
+                    const statusB = statusOrder[b.pharmacy?.status!] ?? 2;
+                    if(statusA !== statusB) {
+                        return statusA - statusB;
+                    }
+                    return (a.registeredAt as Date).getTime() - (b.registeredAt as Date).getTime();
+                });
             
             setPharmacyRequests(requests);
         } catch (error) {
@@ -93,6 +101,8 @@ export default function PharmacyPage() {
         );
     }
     
+    const pendingCount = pharmacyRequests.filter(p => p.pharmacy?.status === 'PENDING').length;
+
     return (
         <div className="space-y-6">
             <Card className="shadow-lg">
@@ -103,7 +113,7 @@ export default function PharmacyPage() {
                     </CardTitle>
                     <CardDescription>
                         Manage all medication requests for today. Mark as completed after dispensing.
-                        <Badge className="ml-3">Pending Requests: {pharmacyRequests.length}</Badge>
+                        <Badge className="ml-3">Pending Requests: {pendingCount}</Badge>
                     </CardDescription>
                 </CardHeader>
             </Card>
@@ -112,7 +122,7 @@ export default function PharmacyPage() {
                 <CardContent className="p-0">
                      {pharmacyRequests.length === 0 ? (
                          <div className="p-12 text-center text-muted-foreground">
-                            No pending pharmacy requests for today.
+                            No pharmacy requests for today.
                         </div>
                     ) : (
                         <Table>
@@ -171,3 +181,5 @@ export default function PharmacyPage() {
         </div>
     );
 }
+
+    

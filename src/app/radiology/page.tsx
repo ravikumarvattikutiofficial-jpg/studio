@@ -46,6 +46,8 @@ export default function RadiologyPage() {
                 where("registeredAt", "<=", todayEnd)
             );
             const querySnapshot = await getDocs(q);
+             const statusOrder = { 'REQUESTED': 0, 'COMPLETED': 1, 'CANCELLED': 2 };
+
             const requests = querySnapshot.docs
                 .map(doc => {
                     const data = doc.data();
@@ -56,7 +58,14 @@ export default function RadiologyPage() {
                     } as Patient;
                 })
                 .filter(patient => patient.radiology && patient.radiology.tests.length > 0)
-                .sort((a,b) => (a.registeredAt as Date).getTime() - (b.registeredAt as Date).getTime());
+                .sort((a,b) => {
+                     const statusA = statusOrder[a.radiology?.plan?.status!] ?? 3;
+                    const statusB = statusOrder[b.radiology?.plan?.status!] ?? 3;
+                     if (statusA !== statusB) {
+                        return statusA - statusB;
+                    }
+                    return (a.registeredAt as Date).getTime() - (b.registeredAt as Date).getTime();
+                });
             
             setRadiologyRequests(requests);
         } catch (error) {
@@ -231,3 +240,4 @@ export default function RadiologyPage() {
     );
 }
 
+    

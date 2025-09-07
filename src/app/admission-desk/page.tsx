@@ -73,8 +73,24 @@ export default function AdmissionDeskPage() {
             processSnapshot(medicalSnapshot);
             processSnapshot(surgicalSnapshot);
             
+             const statusOrder = { 'REQUESTED': 0, 'ADMITTED': 1, 'CANCELLED': 2 };
+
             const requests = Array.from(requestsMap.values())
-                .sort((a,b) => (b.registeredAt as Date).getTime() - (a.registeredAt as Date).getTime());
+                .sort((a,b) => {
+                    const statusA_med = a.medicalAdmission ? statusOrder[a.medicalAdmission.status!] ?? 3 : 3;
+                    const statusB_med = b.medicalAdmission ? statusOrder[b.medicalAdmission.status!] ?? 3 : 3;
+                    const statusA_surg = a.surgicalAdmission ? statusOrder[a.surgicalAdmission.status!] ?? 3 : 3;
+                    const statusB_surg = b.surgicalAdmission ? statusOrder[b.surgicalAdmission.status!] ?? 3 : 3;
+                    
+                    const minStatusA = Math.min(statusA_med, statusA_surg);
+                    const minStatusB = Math.min(statusB_med, statusB_surg);
+
+                    if (minStatusA !== minStatusB) {
+                        return minStatusA - minStatusB;
+                    }
+                    
+                    return (b.registeredAt as Date).getTime() - (a.registeredAt as Date).getTime()
+                });
             
             setAllAdmissionRequests(requests);
 
@@ -282,3 +298,5 @@ export default function AdmissionDeskPage() {
         </div>
     );
 }
+
+    

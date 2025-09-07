@@ -115,7 +115,15 @@ export default function DoctorPage() {
                 const doctorsInDept = allDoctors
                     .filter(d => d.department.toUpperCase() === deptName)
                     .map(d => {
-                        const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => a.patientName.localeCompare(b.patientName));
+                        const statusOrder = { 'PENDING': 0, 'COMPLETED': 1 };
+                        const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => {
+                            const statusA = statusOrder[a.status] ?? 2;
+                            const statusB = statusOrder[b.status] ?? 2;
+                            if (statusA !== statusB) {
+                                return statusA - statusB;
+                            }
+                            return a.patientName.localeCompare(b.patientName);
+                        });
                         
                         const counts = {
                             completed: 0,
@@ -360,54 +368,42 @@ export default function DoctorPage() {
         setIsSaving(prev => ({ ...prev, [patientId]: true }));
         const patientNotesForId = patientNotes[patientId];
         const originalPatient = departments.flatMap(d => d.doctors).flatMap(d => d.patients).find(p => p.id === patientId);
-    
+
         if (!patientNotesForId || !originalPatient) {
             toast({ variant: 'destructive', title: 'Error', description: 'No changes to save.' });
             setIsSaving(prev => ({ ...prev, [patientId]: false }));
             return;
         }
-    
+
         const finalPatientData: Partial<Patient> = { ...patientNotesForId };
         const isInitialSave = !originalPatient.doctorHasSaved;
-    
-        // Status updates for newly requested items on initial save
+        
         if (isInitialSave) {
             finalPatientData.doctorHasSaved = true;
-    
-            if (finalPatientData.medicalAdmission) {
-                finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED' };
-            }
-            if (finalPatientData.surgicalAdmission) {
-                finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED' };
-            }
-            if (finalPatientData.labTests?.plan) {
-                finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED' };
-            }
-            if (finalPatientData.radiology?.tests && finalPatientData.radiology.tests.length > 0) {
-                finalPatientData.radiology = { ...finalPatientData.radiology, plan: { ...finalPatientData.radiology.plan!, status: 'REQUESTED' } };
-            }
-            if (finalPatientData.pharmacy) {
-                finalPatientData.pharmacy = { ...finalPatientData.pharmacy, status: 'PENDING' };
-            }
+
+            if (finalPatientData.medicalAdmission) finalPatientData.medicalAdmission = { ...finalPatientData.medicalAdmission, status: 'REQUESTED' };
+            if (finalPatientData.surgicalAdmission) finalPatientData.surgicalAdmission = { ...finalPatientData.surgicalAdmission, status: 'REQUESTED' };
+            if (finalPatientData.labTests?.plan) finalPatientData.labTests = { ...finalPatientData.labTests, status: 'REQUESTED' };
+            if (finalPatientData.radiology?.tests?.length) finalPatientData.radiology = { ...finalPatientData.radiology, plan: { ...finalPatientData.radiology.plan!, status: 'REQUESTED' } };
+            if (finalPatientData.pharmacy) finalPatientData.pharmacy = { ...finalPatientData.pharmacy, status: 'PENDING' };
         }
-    
-        // Determine final patient status
-        const needsLabTests = finalPatientData.labTests?.status === 'REQUESTED';
-        const needsRadiology = finalPatientData.radiology?.plan?.status === 'REQUESTED';
-    
-        if (!needsLabTests && !needsRadiology) {
-            finalPatientData.status = 'COMPLETED';
-        } else if (isInitialSave) {
-            finalPatientData.status = 'PENDING';
-        } else {
-             // This is a review save
-             const labDone = !wasLabRequested(originalPatient) || originalPatient.labTests?.status === 'COMPLETED' || originalPatient.labTests?.status === 'CANCELLED';
-             const radioDone = !wasRadiologyRequested(originalPatient) || originalPatient.radiology?.plan?.status === 'COMPLETED' || originalPatient.radiology?.plan?.status === 'CANCELLED';
-             if(labDone && radioDone) {
-                 finalPatientData.status = 'COMPLETED';
-             }
+        
+        const hasPendingLab = finalPatientData.labTests?.status === 'REQUESTED';
+        const hasPendingRadiology = finalPatientData.radiology?.plan?.status === 'REQUESTED';
+        
+        const wasLabDone = !wasLabRequested(originalPatient) || originalPatient.labTests?.status === 'COMPLETED' || originalPatient.labTests?.status === 'CANCELLED';
+        const wasRadioDone = !wasRadiologyRequested(originalPatient) || originalPatient.radiology?.plan?.status === 'COMPLETED' || originalPatient.radiology?.plan?.status === 'CANCELLED';
+        
+        if (isInitialSave) {
+            if (!hasPendingLab && !hasPendingRadiology) {
+                finalPatientData.status = 'COMPLETED';
+            } else {
+                finalPatientData.status = 'PENDING';
+            }
+        } else if (wasLabDone && wasRadioDone) {
+             finalPatientData.status = 'COMPLETED';
         }
-    
+
         const patientRef = doc(db, "patients", patientId);
         try {
             await updateDoc(patientRef, finalPatientData as any);
@@ -425,7 +421,7 @@ export default function DoctorPage() {
             setIsSaving(prev => ({ ...prev, [patientId]: false }));
         }
     };
-    
+
     
     const initializeNotes = (patient: Patient) => {
       if (!patientNotes[patient.id]) {
@@ -536,10 +532,10 @@ export default function DoctorPage() {
             (!wasLabRequested(patient) || isLabReportCompleted || patient.labTests?.status === 'CANCELLED') &&
             (!wasRadiologyRequested(patient) || isRadiologyReportCompleted || patient.radiology?.plan?.status === 'CANCELLED');
         
-        const canEditAdmissions = !isInitialConsultSaved || isReviewing;
+        const canEditAdmissions = !isInitialConsultSaved || (isReviewing && !patient.medicalAdmission && !patient.surgicalAdmission);
         
         const getButtonState = () => {
-            if (patient.status === 'COMPLETED') {
+             if (patient.status === 'COMPLETED') {
                 return (
                     <Button size="sm" disabled>
                         <CheckCircle2 className="mr-2 h-4 w-4" />
@@ -1023,3 +1019,5 @@ export default function DoctorPage() {
         </div>
     );
 }
+
+    
