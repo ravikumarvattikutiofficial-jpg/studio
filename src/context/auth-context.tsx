@@ -3,11 +3,10 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { getAuth, onAuthStateChanged, User } from 'firebase/auth';
-import { doc, getDoc, query, where, collection, getDocs } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import type { UserProfile } from '@/lib/types';
-import { usePathname, useRouter } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
+import { useRouter, usePathname } from 'next/navigation';
 
 interface AuthContextType {
   user: User | null;
@@ -28,27 +27,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      setLoading(true);
       if (firebaseUser) {
         const userDocRef = doc(db, 'users', firebaseUser.uid);
         const userDoc = await getDoc(userDocRef);
 
         if (userDoc.exists()) {
-          const profile = userDoc.data() as Omit<UserProfile, 'uid'>;
+          const profile = { uid: firebaseUser.uid, ...userDoc.data() } as UserProfile;
           if (profile.locked) {
             await auth.signOut();
             setUser(null);
             setUserProfile(null);
-            if (pathname !== '/login') router.push('/login');
           } else {
             setUser(firebaseUser);
-            setUserProfile({ uid: firebaseUser.uid, ...profile });
+            setUserProfile(profile);
           }
         } else {
-           // This case can happen if a user is deleted from Firestore but not Auth
-           await auth.signOut();
-           setUser(null);
-           setUserProfile(null);
-           if (pathname !== '/login') router.push('/login');
+          await auth.signOut();
+          setUser(null);
+          setUserProfile(null);
         }
       } else {
         setUser(null);
@@ -58,31 +55,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     });
 
     return () => unsubscribe();
-  }, [auth, router, pathname]);
-
+  }, [auth]);
+  
   useEffect(() => {
-    if (loading) return;
-
-    const publicRoutes = ['/login', '/forgot-password'];
-    const isPublicRoute = publicRoutes.includes(pathname);
-
-    if (!user && !isPublicRoute) {
-      router.push('/login');
+    if (!loading && !user) {
+        const publicRoutes = ['/login', '/forgot-password'];
+        const isPublicRoute = publicRoutes.includes(pathname);
+        if (!isPublicRoute) {
+            router.push('/login');
+        }
     }
-  }, [user, loading, pathname, router]);
+  }, [loading, user, pathname, router]);
 
   const logout = async () => {
+    setLoading(true);
     await auth.signOut();
+    setUser(null);
+    setUserProfile(null);
     router.push('/login');
+    setLoading(false);
   };
-
-  if (loading) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-      </div>
-    );
-  }
 
   return (
     <AuthContext.Provider value={{ user, userProfile, loading, logout }}>

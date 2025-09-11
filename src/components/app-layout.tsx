@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { ClipboardPlus, Lock } from 'lucide-react';
+import { ClipboardPlus, Lock, Loader2 } from 'lucide-react';
 import {
   SidebarProvider,
   Sidebar,
@@ -25,34 +25,29 @@ import { allMenuItems } from '@/lib/navigation';
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, userProfile, logout, loading } = useAuth();
-  const [isClient, setIsClient] = useState(false);
+  
+  if (loading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+      </div>
+    );
+  }
 
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
+  const publicRoutes = ['/login', '/forgot-password'];
+  const isPublicRoute = publicRoutes.includes(pathname);
+
+  if (isPublicRoute) {
+    return <>{children}</>;
+  }
 
   const visibleMenuItems = allMenuItems.filter(item => {
     if (!userProfile?.permissions) return false;
-    // Admin sees all pages
     if (userProfile.permissions.admin?.read) return true;
     return userProfile.permissions[item.page]?.read;
   });
 
   const currentPageLabel = allMenuItems.find(item => pathname.startsWith(item.href))?.label || 'Dashboard';
-  
-  if (loading) {
-    return null; // Or a loading spinner, but AuthProvider already has one
-  }
-  
-  // Don't render the layout on public pages
-  if (!user || !userProfile) {
-    return <>{children}</>;
-  }
-
-  // Prevents hydration mismatch
-  if (!isClient) {
-    return <>{children}</>;
-  }
 
   return (
     <SidebarProvider>
@@ -88,10 +83,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-3 p-2 rounded-lg bg-sidebar-accent">
                 <Avatar>
                     <AvatarImage src="https://picsum.photos/100" alt="User avatar" data-ai-hint="profile avatar" />
-                    <AvatarFallback>{userProfile.email?.[0].toUpperCase()}</AvatarFallback>
+                    <AvatarFallback>{userProfile?.email?.[0].toUpperCase()}</AvatarFallback>
                 </Avatar>
-                <div className="flex flex-col">
-                    <span className="text-sm font-semibold text-sidebar-primary-foreground truncate">{userProfile.email}</span>
+                <div className="flex flex-col min-w-0">
+                    <span className="text-sm font-semibold text-sidebar-primary-foreground truncate">{userProfile?.email}</span>
                     <span className="text-xs text-sidebar-muted-foreground">Online</span>
                 </div>
             </div>
