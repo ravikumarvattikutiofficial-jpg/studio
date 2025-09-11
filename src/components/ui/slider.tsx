@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import *RSliderPrimitive from "@radix-ui/react-slider"
+import * as RSliderPrimitive from "@radix-ui/react-slider"
 
 import { cn } from "@/lib/utils"
 
