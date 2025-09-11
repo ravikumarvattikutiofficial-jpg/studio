@@ -63,7 +63,7 @@ export default function AdmissionDeskPage() {
                          requestsMap.set(doc.id, { 
                             id: doc.id, 
                             ...data,
-                            registeredAt: (data.registeredAt as Timestamp).toDate()
+                            registeredAt: (data.registeredAt as Timestamp).toDate().toISOString()
                         } as Patient);
                     }
                 });
@@ -88,7 +88,7 @@ export default function AdmissionDeskPage() {
                         return minStatusA - minStatusB;
                     }
                     
-                    return (b.registeredAt as Date).getTime() - (a.registeredAt as Date).getTime()
+                    return new Date(b.registeredAt as string).getTime() - new Date(a.registeredAt as string).getTime()
                 });
             
             setAllAdmissionRequests(requests);
@@ -153,11 +153,13 @@ export default function AdmissionDeskPage() {
                 if (!admission || !ADMISSION_STATUSES.includes(admission.status as string)) {
                     return false;
                 }
+                
+                const registeredAtDate = new Date(patient.registeredAt as string);
 
                 // Immediate admissions (no date) are always checked against today if no date range is set
                 if (!admission.date && !dateRange?.from) {
                      const today = new Date();
-                    return isWithinInterval(patient.registeredAt as Date, {
+                    return isWithinInterval(registeredAtDate, {
                         start: startOfDay(today),
                         end: endOfDay(today)
                     });
@@ -165,7 +167,7 @@ export default function AdmissionDeskPage() {
                 
                 // Planned admissions or immediate admissions with a date range are checked against the selected date range
                 if (dateRange?.from) {
-                    const checkDate = admission.date ? (admission.date as Timestamp).toDate() : (patient.registeredAt as Date);
+                    const checkDate = admission.date ? (admission.date as Timestamp).toDate() : registeredAtDate;
                      return isWithinInterval(checkDate, {
                         start: startOfDay(dateRange.from),
                         end: endOfDay(dateRange.to || dateRange.from)
@@ -187,7 +189,8 @@ export default function AdmissionDeskPage() {
         const currentStatus = admission.status;
         const isActionable = currentStatus === 'REQUESTED';
 
-        const checkDate = admission.date ? (admission.date as Timestamp).toDate() : (patient.registeredAt as Date);
+        const registeredAtDate = new Date(patient.registeredAt as string);
+        const checkDate = admission.date ? (admission.date as Timestamp).toDate() : registeredAtDate;
         
         if (dateRange?.from && !isWithinInterval(checkDate, { start: startOfDay(dateRange.from), end: endOfDay(dateRange.to || dateRange.from) })) {
             return null;

@@ -55,7 +55,13 @@ export default function ReportsPage() {
                 where("registeredAt", "<=", endDate)
             );
             const querySnapshot = await getDocs(q);
-            const patients = querySnapshot.docs.map(doc => doc.data() as Patient);
+            const patients = querySnapshot.docs.map(doc => {
+                 const data = doc.data();
+                 return {
+                    ...data,
+                    registeredAt: (data.registeredAt as Timestamp).toDate().toISOString()
+                 } as Patient
+            });
 
             const departmentCounts: Record<string, number> = {};
             const doctorCounts: Record<string, number> = {};
@@ -259,3 +265,5 @@ export default function ReportsPage() {
         </div>
     );
 }
+
+    
