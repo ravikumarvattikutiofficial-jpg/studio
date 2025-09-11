@@ -4,12 +4,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Stethoscope, CheckCircle2, Loader2, User, Upload, FlaskConical, Atom, Pill, Camera, CalendarIcon, Hospital, Scissors, Eye, AlertTriangle } from "lucide-react";
-import type { Patient } from '@/lib/types';
-import { format, startOfDay, endOfDay } from 'date-fns';
+import type { Patient, DoctorRota } from '@/lib/types';
+import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { collection, query, where, doc, updateDoc, Timestamp, getDocs, orderBy } from 'firebase/firestore';
+import { doc, updateDoc, Timestamp } from 'firebase/firestore';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -24,28 +24,7 @@ import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { useAuth } from '@/context/auth-context';
-
-
-interface Doctor {
-    id: string;
-    name: string;
-    department: string;
-    patients: Patient[];
-    completedCount: number;
-    pendingCount: number;
-    labPendingCount: number;
-    radiologyPendingCount: number;
-}
-
-interface Department {
-    id: string;
-    name: string;
-    doctors: Doctor[];
-    completedCount: number;
-    pendingCount: number;
-    labPendingCount: number;
-    radiologyPendingCount: number;
-}
+import { getDoctorRota, DoctorRotaResponse } from '@/ai/flows/doctor-rota';
 
 
 const RADIOLOGY_TESTS = ["CT", "X-RAY", "PET-CT", "MRI", "ULTRASOUND"];
@@ -62,7 +41,7 @@ const safeFormatDate = (date: any): Date | undefined => {
 
 
 export default function DoctorPage() {
-    const [departments, setDepartments] = useState<Department[]>([]);
+    const [rotaData, setRotaData] = useState<DoctorRotaResponse | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState<Record<string, boolean>>({});
     const [currentDate, setCurrentDate] = useState('');
@@ -84,125 +63,8 @@ export default function DoctorPage() {
         if (!userProfile) return;
         setIsLoading(true);
         try {
-            const todayStart = Timestamp.fromDate(startOfDay(new Date()));
-            const todayEnd = Timestamp.fromDate(endOfDay(new Date()));
-
-            const deptQuery = query(collection(db, 'departments'), orderBy('name'));
-            const doctorQuery = query(collection(db, 'doctors'), orderBy('name'));
-            const patientQuery = query(
-                collection(db, "patients"),
-                where("registeredAt", ">=", todayStart),
-                where("registeredAt", "<=", todayEnd)
-            );
-
-            const [deptSnapshot, doctorSnapshot, patientSnapshot] = await Promise.all([
-                getDocs(deptQuery),
-                getDocs(doctorQuery),
-                getDocs(patientQuery)
-            ]);
-            
-            const allPatients = patientSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Patient));
-            const allDoctors = doctorSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Omit<Doctor, 'patients' | 'completedCount' | 'pendingCount' | 'labPendingCount' | 'radiologyPendingCount'>));
-
-            const patientsByDoctor: Record<string, Patient[]> = {};
-            allPatients.forEach(p => {
-                const doctorName = p.doctorName.toUpperCase();
-                if (!patientsByDoctor[doctorName]) {
-                    patientsByDoctor[doctorName] = [];
-                }
-                patientsByDoctor[doctorName].push(p);
-            });
-            
-             let deptsFromDb = deptSnapshot.docs.map(deptDoc => {
-                const deptName = deptDoc.data().name.toUpperCase();
-                
-                const doctorsInDept = allDoctors
-                    .filter(d => d.department.toUpperCase() === deptName)
-                    .map(d => {
-                        const statusOrder = { 'PENDING': 0, 'COMPLETED': 1 };
-                        const doctorPatients = (patientsByDoctor[d.name.toUpperCase()] || []).sort((a,b) => {
-                            const statusA = statusOrder[a.status] ?? 2;
-                            const statusB = statusOrder[b.status] ?? 2;
-                            if (statusA !== statusB) {
-                                return statusA - statusB;
-                            }
-                            return a.patientName.localeCompare(b.patientName);
-                        });
-                        
-                        const counts = {
-                            completed: 0,
-                            pending: 0,
-                            labPending: 0,
-                            radiologyPending: 0,
-                        };
-
-                        doctorPatients.forEach(p => {
-                           if (p.status === 'COMPLETED') {
-                                counts.completed++;
-                           } else { 
-                               if (!p.doctorHasSaved) {
-                                    counts.pending++;
-                               }
-                               if (p.labTests?.status === 'REQUESTED') {
-                                    counts.labPending++;
-                                 }
-                               if (p.radiology?.plan?.status === 'REQUESTED') {
-                                    counts.radiologyPending++;
-                                }
-                           }
-                        });
-
-                        return {
-                            ...d,
-                            patients: doctorPatients,
-                            completedCount: counts.completed,
-                            pendingCount: counts.pending,
-                            labPendingCount: counts.labPending,
-                            radiologyPendingCount: counts.radiologyPending,
-                        }
-                    })
-                    .filter(d => d.patients.length > 0);
-
-                const deptCounts = doctorsInDept.reduce((acc, doc) => {
-                    acc.completed += doc.completedCount;
-                    acc.pending += doc.pendingCount;
-                    acc.labPending += doc.labPendingCount;
-                    acc.radiologyPending += doc.radiologyPendingCount;
-                    return acc;
-                }, { completed: 0, pending: 0, labPending: 0, radiologyPending: 0 });
-
-                return { 
-                    id: deptDoc.id, 
-                    name: deptName, 
-                    doctors: doctorsInDept, 
-                    completedCount: deptCounts.completed, 
-                    pendingCount: deptCounts.pending,
-                    labPendingCount: deptCounts.labPending,
-                    radiologyPendingCount: deptCounts.radiologyPending,
-                };
-            }).filter(d => d.doctors.flatMap(doc => doc.patients).length > 0);
-            
-            // PERMISSION CHECK
-            const isAdmin = userProfile?.permissions?.admin?.read === true;
-            let visibleDepts = deptsFromDb;
-
-            if (!isAdmin) {
-                const allowedDepts = userProfile?.departmentAccess?.map(d => d.toUpperCase()) || [];
-                visibleDepts = deptsFromDb.filter(d => allowedDepts.includes(d.name.toUpperCase()));
-            }
-
-
-            visibleDepts = visibleDepts.sort((a, b) => {
-                const aHasPending = a.pendingCount > 0 || a.labPendingCount > 0 || a.radiologyPendingCount > 0;
-                const bHasPending = b.pendingCount > 0 || b.labPendingCount > 0 || b.radiologyPendingCount > 0;
-
-                if (aHasPending && !bHasPending) return -1;
-                if (!aHasPending && bHasPending) return 1;
-                return a.name.localeCompare(b.name);
-            });
-
-
-            setDepartments(visibleDepts);
+            const response = await getDoctorRota({ userProfile });
+            setRotaData(response);
         } catch (error) {
             console.error("Failed to load data:", error);
             toast({ variant: 'destructive', title: 'Error', description: 'Failed to load rota. Check connection and Firestore rules.' });
@@ -390,7 +252,7 @@ export default function DoctorPage() {
     const handleSave = async (patientId: string) => {
         setIsSaving(prev => ({ ...prev, [patientId]: true }));
         const patientNotesForId = patientNotes[patientId];
-        const originalPatient = departments.flatMap(d => d.doctors).flatMap(d => d.patients).find(p => p.id === patientId);
+        const originalPatient = rotaData?.departments?.flatMap(d => d.doctors).flatMap(d => d.patients).find(p => p.id === patientId);
 
         if (!patientNotesForId || !originalPatient) {
             toast({ variant: 'destructive', title: 'Error', description: 'No changes to save.' });
@@ -510,10 +372,8 @@ export default function DoctorPage() {
     };
 
     const renderHeader = () => {
-        const totalCompleted = departments.reduce((acc, d) => acc + d.completedCount, 0);
-        const totalPending = departments.reduce((acc, d) => acc + d.pendingCount, 0);
-        const totalLabPending = departments.reduce((acc, d) => acc + d.labPendingCount, 0);
-        const totalRadiologyPending = departments.reduce((acc, d) => acc + d.radiologyPendingCount, 0);
+        if (!rotaData) return null;
+        const { totalCompleted, totalPending, totalLabPending, totalRadiologyPending } = rotaData;
 
         return (
             <Card className="shadow-sm sticky top-0 z-10 bg-background/95 backdrop-blur-sm rounded-none border-x-0 border-t-0">
@@ -937,7 +797,7 @@ export default function DoctorPage() {
         );
     }
     
-    if (departments.length === 0) {
+    if (!rotaData || rotaData.departments.length === 0) {
         return (
             <div className="space-y-6">
                 {renderHeader()}
@@ -960,8 +820,8 @@ export default function DoctorPage() {
                 {renderHeader()}
                 
                 <div className="flex-grow overflow-y-auto p-1 sm:p-2">
-                    <Accordion type="single" collapsible className="w-full space-y-2" defaultValue={departments[0]?.id}>
-                        {departments.map(dept => (
+                    <Accordion type="single" collapsible className="w-full space-y-2" defaultValue={rotaData.departments[0]?.id}>
+                        {rotaData.departments.map(dept => (
                             <Card key={dept.id} className="shadow-sm">
                                 <AccordionItem value={dept.id} className="border-b-0">
                                      <AccordionTrigger className="p-2 hover:no-underline text-sm sm:text-base font-semibold">
@@ -1053,3 +913,4 @@ export default function DoctorPage() {
         </TooltipProvider>
     );
 }
+

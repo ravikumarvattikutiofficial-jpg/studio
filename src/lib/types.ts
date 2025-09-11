@@ -71,4 +71,26 @@ export interface UserProfile {
   locked: boolean;
 }
 
-    
+export interface Doctor {
+    id: string;
+    name: string;
+    department: string;
+    patients: Patient[];
+    completedCount: number;
+    pendingCount: number;
+    labPendingCount: number;
+    radiologyPendingCount: number;
+}
+
+export interface Department {
+    id: string;
+    name: string;
+    doctors: Doctor[];
+    completedCount: number;
+    pendingCount: number;
+    labPendingCount: number;
+    radiologyPendingCount: number;
+}
+
+export type DoctorRota = Department[];
+
