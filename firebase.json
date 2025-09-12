@@ -1,7 +1,5 @@
 {
   "hosting": {
-    "site": "studio-3721254530",
-    "public": "out",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"]
+    "site": "studio-3721254530"
   }
 }
