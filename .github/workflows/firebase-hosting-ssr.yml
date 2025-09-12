@@ -2,43 +2,38 @@ name: Deploy Next.js (SSR) to Firebase Hosting
 
 on:
   push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+    branches: [ main ]
 
 jobs:
   build_and_deploy:
     runs-on: ubuntu-latest
 
-    permissions:
-      contents: read
-      id-token: write
+    env:
+      PROJECT_ID: studio-3721254530
+      SA_PATH: ${{ runner.temp }}/gcpkey.json
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Use Node.js 20
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Install dependencies
+      - name: Install deps
         run: npm ci
 
-      - name: Configure Firebase credentials
+      # ✅ Write the service-account JSON to disk (from your secret)
+      - name: Write service account key
+        shell: bash
         run: |
-          echo "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" > "${RUNNER_TEMP}/firebase-key.json"
-          echo "GOOGLE_APPLICATION_CREDENTIALS=${RUNNER_TEMP}/firebase-key.json" >> $GITHUB_ENV
+          printf '%s' '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > "$SA_PATH"
+          # quick sanity checks (won't print secrets)
+          test -s "$SA_PATH" || (echo "Key file is empty"; exit 1)
+          grep -q '"type"[[:space:]]*:[[:space:]]*"service_account"' "$SA_PATH" || (echo "Not a service_account JSON"; exit 1)
 
-      - name: Deploy Preview (PRs)
-        if: ${{ github.event_name == 'pull_request' }}
-        run: npx --yes firebase-tools@^13 deploy --only hosting --project studio-3721254530 --non-interactive --force
+      - name: Deploy to Firebase Hosting (SSR)
         env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ env.GOOGLE_APPLICATION_CREDENTIALS }}
-
-      - name: Deploy Live (main)
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        run: npx --yes firebase-tools@^13 deploy --only hosting --project studio-3721254530 --non-interactive --force
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ env.GOOGLE_APPLICATION_CREDENTIALS }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ env.SA_PATH }}
+        run: npx --yes firebase-tools@^13 deploy --only hosting --project $PROJECT_ID --non-interactive --force
