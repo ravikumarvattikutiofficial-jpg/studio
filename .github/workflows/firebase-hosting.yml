@@ -1,2 +1,34 @@
-# Deprecated: replaced by firebase-hosting-ssr.yml
+name: Deploy Next.js (SSR) to Firebase Hosting
 
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build_and_deploy:
+    runs-on: ubuntu-latest
+
+    env:
+      PROJECT_ID: studio-3721254530
+      SA_PATH: ${{ runner.temp }}/gcpkey.json
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install deps
+        run: npm ci
+
+      # ✅ Write the service-account JSON to disk BEFORE deploy
+      - name: Write service account key
+        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_STUDIO_3721254530 }}' > "$SA_PATH"
+
+      - name: Deploy to Firebase Hosting (SSR)
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ env.SA_PATH }}
+        run: npx --yes firebase-tools@^13 deploy --only hosting --project $PROJECT_ID --non-interactive --force
