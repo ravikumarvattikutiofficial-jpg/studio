@@ -1,5 +1,9 @@
 {
   "hosting": {
-    "site": "studio-3721254530"
+    "site": "studio-3721254530",
+    "source": "."
+  },
+  "frameworksBackend": {
+    "region": "asia-south1"
   }
 }
